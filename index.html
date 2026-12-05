@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EIT操作</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE clinical explainer, calm and exact, like a device-training reel
+   IDEA the RT's bedside walk-around: monitor, cable, belt on the chest, screen, one stop at a time
+   PICTURE a lit 3D EIT monitor on its trolley beside a training torso wearing the 16-electrode belt; the screen is live
+   COLOUR deep navy studio, white plastic, teal for the guide, red L / green R as on the real cables, purple for the low-belt artefact
+   TYPE Noto Sans TC 900 + 500
+   LAYOUT full-screen scene; step card bottom-left like a reel caption; nav bar along the bottom; phone: card above nav, scene fills the rest */
+:root{color-scheme:dark;--ink:#eef5f7;--mute:#a9bcc4;--teal:#3cc6cf;--card:rgba(10,22,36,.86);--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(120% 90% at 50% 35%,#16304d 0%,#0a1626 55%,#050b14 100%);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:14px max(16px,3vw);pointer-events:none}
+.top h1{margin:0;font-size:clamp(18px,2.2vw,24px);font-weight:900;letter-spacing:-.01em}
+.top .hint{margin-left:auto;font-size:13px;color:var(--mute);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
+.card{position:fixed;left:max(16px,3vw);bottom:92px;width:min(440px,calc(100vw - 32px));background:var(--card);border:1.5px solid rgba(255,214,102,.75);border-radius:18px;padding:16px 18px;backdrop-filter:blur(8px);box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.kick{font-size:13px;font-weight:900;color:#ffd666;letter-spacing:.04em}
+.card h2{white-space:nowrap;margin:2px 0 10px;font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:900;letter-spacing:-.02em}
+.card ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.card li{display:grid;grid-template-columns:14px 1fr;gap:10px;align-items:start;font-size:16.5px}
+.card li i{width:12px;height:12px;border-radius:50%;margin-top:7px}
+.card b{color:#fff}
+.toggle{margin-top:12px;border:1.5px solid #c58cff;background:transparent;color:#e2c8ff;border-radius:12px;min-height:44px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer}
+.toggle.on{background:#8b46d6;border-color:#8b46d6;color:#fff}
+.nav{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:12px max(16px,3vw) calc(12px + env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,rgba(3,8,15,.85) 40%)}
+.nb{border:0;border-radius:12px;min-height:48px;padding:0 18px;font:inherit;font-weight:700;cursor:pointer}
+.prev{background:rgba(255,255,255,.1);color:var(--ink)}
+.next{background:var(--teal);color:#052227;margin-left:auto;min-width:120px}
+.nb:disabled{opacity:.35;cursor:default}
+.dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;flex:1}
+.dots button{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--mute);font:700 12px/1 "Noto Sans TC",sans-serif;cursor:pointer}
+.dots button.on{background:#ffd666;color:#1b1400;border-color:#ffd666}
+button:focus-visible{outline:3px solid #ffd666;outline-offset:2px}
+.lab{position:fixed;left:0;top:0;pointer-events:none;transform:translate(-50%,-100%);white-space:nowrap;font-size:14px;font-weight:700;color:#fff;background:rgba(5,15,26,.82);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:3px 9px;margin-top:-12px;transition:opacity .25s}
+.lab::after{content:"";position:absolute;left:50%;bottom:-13px;width:2px;height:12px;background:rgba(255,255,255,.6);transform:translateX(-50%)}
+.lab.r{border-color:#ff6b6b}.lab.g{border-color:#4cd97b}.lab.p{border-color:#c58cff}.lab.y{border-color:#ffd666}
+.load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px}
+.err{position:fixed;inset:auto 16px 50% 16px;text-align:center;color:#ffb4a8}
+@media(max-width:640px){.top .hint{display:none}.card{bottom:84px;padding:12px 14px}.card h2{font-size:22px;margin-bottom:6px}.card li{font-size:15px}.dots{display:none}.lab{font-size:12px}}
+@media(min-width:641px) and (max-width:1100px){.card{width:min(340px,42vw);padding:12px 14px}.card h2{font-size:24px;margin-bottom:6px}.card li{font-size:14.5px;gap:8px}.card ul{gap:5px}.lab{font-size:12.5px}}
+@media(prefers-reduced-motion:reduce){.lab{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="EIT 監視器與電極綁帶 3D 模型"></canvas>
+<div class="load" id="load">載入 3D 模型中…</div>
+<header class="top"><h1>EIT操作</h1><span class="hint">拖曳旋轉・滾輪或雙指縮放</span></header>
+<section class="card" id="card" aria-live="polite"></section>
+<nav class="nav">
+  <button class="nb prev" id="prev">← 上一步</button>
+  <div class="dots" id="dots"></div>
+  <button class="nb next" id="next">下一步 →</button>
+</nav>
+<div id="labs"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+{
+const $ = id => document.getElementById(id);
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 50);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.minDistance = 0.45; controls.maxDistance = 4.2;
+controls.maxPolarAngle = Math.PI * 0.52; controls.enablePan = false;
+
+// lights
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.6, 3.2, 2.4); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = -2; key.shadow.camera.right = 2; key.shadow.camera.top = 2.5; key.shadow.camera.bottom = -1; key.shadow.bias = -0.0004; key.shadow.radius = 4;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x7fc8ff, 1.1); rim.position.set(-2.5, 2, -2.5); scene.add(rim);
+scene.add(new THREE.HemisphereLight(0xbfd8ff, 0x0b1626, 0.5));
+const floor = new THREE.Mesh(new THREE.CircleGeometry(4, 64), new THREE.ShadowMaterial({ opacity: 0.45 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.38, 96), new THREE.MeshBasicMaterial({ color: 0x3cc6cf, transparent: true, opacity: 0.18 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
+
+// materials
+const plastic = new THREE.MeshPhysicalMaterial({ color: 0xeef1f3, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+const plasticGrey = new THREE.MeshPhysicalMaterial({ color: 0xb9c1c7, roughness: 0.5, clearcoat: 0.2 });
+const darkPl = new THREE.MeshPhysicalMaterial({ color: 0x2a3036, roughness: 0.55 });
+const metal = new THREE.MeshStandardMaterial({ color: 0xc9d0d6, metalness: 0.85, roughness: 0.28 });
+const rubber = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.85 });
+const skin = new THREE.MeshPhysicalMaterial({ color: 0xdcb79c, roughness: 0.58, sheen: 0.5, sheenColor: new THREE.Color(0xffd9c4), sheenRoughness: 0.5, clearcoat: 0.08, clearcoatRoughness: 0.6 });
+const fabric = new THREE.MeshPhysicalMaterial({ color: 0x1b2d4f, roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5, side: THREE.DoubleSide });
+const pad = new THREE.MeshPhysicalMaterial({ color: 0x9aa4ad, roughness: 0.4, clearcoat: 0.5 });
+const snap = new THREE.MeshStandardMaterial({ color: 0xdfe5ea, metalness: 1, roughness: 0.22 });
+const cableMat = new THREE.MeshPhysicalMaterial({ color: 0x3a4148, roughness: 0.45, clearcoat: 0.4 });
+const redM = new THREE.MeshPhysicalMaterial({ color: 0xd8342c, roughness: 0.4, clearcoat: 0.5 });
+const grnM = new THREE.MeshPhysicalMaterial({ color: 0x23a455, roughness: 0.4, clearcoat: 0.5 });
+const shadowAll = o => o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+
+// ---------------- EIT trolley (proportions from the product photo) ----------------
+const cart = new THREE.Group(); cart.position.set(-0.62, 0, -0.05); cart.rotation.y = 0.38; scene.add(cart);
+// X base with four casters
+for (let i = 0; i < 4; i++) {
+  const a = Math.PI / 4 + i * Math.PI / 2;
+  const leg = new THREE.Mesh(new RoundedBoxGeometry(0.4, 0.05, 0.075, 4, 0.02), plastic);
+  leg.position.set(Math.cos(a) * 0.19, 0.14, Math.sin(a) * 0.19); leg.rotation.y = -a; leg.rotation.z = 0; cart.add(leg);
+  const cs = new THREE.Group(); cs.position.set(Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36);
+  const fork = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.08, 0.06, 2, 0.01), darkPl); fork.position.y = 0.09; cs.add(fork);
+  const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.04, 32), rubber); wh.rotation.z = Math.PI / 2; wh.rotation.y = -a; wh.position.y = 0.05; cs.add(wh);
+  const hubc = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.042, 20), plasticGrey); hubc.rotation.z = Math.PI / 2; hubc.rotation.y = -a; hubc.position.y = 0.05; cs.add(hubc);
+  cart.add(cs);
+}
+const foot = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.08, 0.2, 4, 0.03), plastic); foot.position.y = 0.17; cart.add(foot);
+// main housing
+const unit = new THREE.Mesh(new RoundedBoxGeometry(0.33, 0.47, 0.28, 6, 0.035), plastic); unit.position.y = 0.44 + 0.0; unit.position.y = 0.445; cart.add(unit);
+const UTOP = 0.68;
+// Power Supply Unit P2500 (E) clipped to the side of the EIT module, with a coiled mains cord
+const psu = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.17, 0.16, 3, 0.012), plasticGrey); psu.position.set(-0.196, 0.47, 0.0); cart.add(psu);
+const psuVent = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.1), new THREE.MeshStandardMaterial({ map: tex(128, 108, (g, w, h) => { g.fillStyle = '#b9c1c7'; g.fillRect(0, 0, w, h); g.fillStyle = '#8a959d'; for (let i = 0; i < 7; i++) g.fillRect(12, 10 + i * 13, w - 24, 5); }), roughness: 0.6 }));
+psuVent.position.set(-0.2265, 0.48, 0.0); psuVent.rotation.y = -Math.PI / 2; cart.add(psuVent);
+const cord = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.005, 8, 40), new THREE.MeshStandardMaterial({ color: 0x2a2f34, roughness: 0.7 })); cord.position.set(-0.24, 0.3, 0.02); cord.rotation.y = Math.PI / 2; cart.add(cord);
+const cordLead = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.226, 0.42, 0.02), new THREE.Vector3(-0.245, 0.37, 0.02), new THREE.Vector3(-0.24, 0.35, 0.02)]), 20, 0.005, 8), cord.material); cart.add(cordLead);
+const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.06), new THREE.MeshBasicMaterial({ map: tex(256, 76, (g, w, h) => { g.fillStyle = '#5a6f9a'; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.fillText('EIT', w / 2, 34); g.fillStyle = '#9aa5ad'; g.font = '500 16px sans-serif'; g.fillText('Electrical Impedance Tomograph', w / 2, 62); }), transparent: true }));
+plate.position.set(0, 0.58, 0.141); cart.add(plate);
+const seam = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.003, 0.282), plasticGrey); seam.position.y = 0.24; cart.add(seam);
+
+{ // size chart sticker on the EIT module front (as on the real unit)
+  const c = document.createElement('canvas'); c.width = 384; c.height = 220; const g = c.getContext('2d'); g.fillStyle = '#f2f6f8'; g.fillRect(0, 0, 384, 220); g.strokeStyle = '#9aa7b0'; g.lineWidth = 3; g.strokeRect(2, 2, 380, 216);
+  g.fillStyle = '#334'; g.font = '600 24px sans-serif'; g.fillText('Size in cm', 14, 32);
+  [['S', '70–85', '#2f7bd6'], ['M', '80–96', '#1f4fa6'], ['L', '92–110', '#d9342c'], ['XL', '106–127', '#8a3fb5'], ['XXL', '124–150', '#4b2a7a']].forEach(([a, b, col], i) => { const y = 46 + i * 34; g.fillStyle = col; g.fillRect(14, y, 84, 28); g.fillStyle = '#fff'; g.font = '700 22px sans-serif'; g.fillText(a, 22, y + 22); g.fillStyle = '#223'; g.font = '600 24px sans-serif'; g.fillText(b, 118, y + 23); });
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.057), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 })); m.position.set(0.085, 0.60, 0.1415); cart.add(m);
+}
+// column + steel tray + pole
+const col = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.56, 48), plastic); col.position.y = UTOP + 0.28; cart.add(col);
+{ const sh = new THREE.Shape(); const W = 0.15, D = 0.1, r = 0.035; sh.moveTo(-W + r, -D); sh.lineTo(W - r, -D); sh.quadraticCurveTo(W, -D, W, -D + r); sh.lineTo(W, D - r); sh.quadraticCurveTo(W, D, W - r, D); sh.lineTo(-W + r, D); sh.quadraticCurveTo(-W, D, -W, D - r); sh.lineTo(-W, -D + r); sh.quadraticCurveTo(-W, -D, -W + r, -D);
+  const hole = new THREE.Path(); hole.absarc(0, 0, 0.096, 0, Math.PI * 2, true); sh.holes.push(hole);
+  const tr = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.022, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 3 }), metal); tr.rotation.x = -Math.PI / 2; tr.position.y = 1.03; cart.add(tr); }
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.1, 24), metal); pole.position.y = 1.29; cart.add(pole);
+const mnt = new THREE.Mesh(new RoundedBoxGeometry(0.08, 0.06, 0.06, 3, 0.015), plasticGrey); mnt.position.set(0, 1.33, -0.02); cart.add(mnt);
+// monitor (wide white bezel, chin with LED, rotary knob, yellow key)
+const mon = new THREE.Group(); mon.position.set(0, 1.5, 0.0); mon.rotation.x = -0.06; cart.add(mon);
+const bez = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.345, 0.06, 6, 0.022), plastic); bez.position.y = 0.0; mon.add(bez);
+const chin = new THREE.Mesh(new RoundedBoxGeometry(0.5, 0.05, 0.068, 4, 0.02), plastic); chin.position.set(0, -0.178, 0.003); mon.add(chin);
+const back = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.22, 0.05, 4, 0.025), plasticGrey); back.position.z = -0.04; mon.add(back);
+const inset = new THREE.Mesh(new RoundedBoxGeometry(0.455, 0.29, 0.008, 3, 0.006), darkPl); inset.position.set(0, 0.012, 0.028); mon.add(inset);
+const SC = document.createElement('canvas'); SC.width = 1024; SC.height = 640; const sg = SC.getContext('2d');
+const screenTex = new THREE.CanvasTexture(SC); screenTex.colorSpace = THREE.SRGBColorSpace; screenTex.anisotropy = 8;
+const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.275), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+screen.position.set(0, 0.012, 0.0325); mon.add(screen);
+const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.442, 0.277), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, roughness: 0.05, clearcoat: 1 }));
+glass.position.set(0, 0.012, 0.0332); mon.add(glass);
+const brand = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.016), new THREE.MeshBasicMaterial({ map: tex(256, 40, (g, w) => { g.fillStyle = '#4c63a8'; g.font = '700 26px sans-serif'; g.textAlign = 'center'; g.fillText('EIT', w / 2, 30); }), transparent: true }));
+brand.position.set(0, 0.163, 0.0305); mon.add(brand);
+const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.02, 48), metal); knob.rotation.x = Math.PI / 2; knob.position.set(0.19, -0.178, 0.045); mon.add(knob);
+const knobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.005, 48), new THREE.MeshPhysicalMaterial({ color: 0xe6eaed, roughness: 0.3, clearcoat: 0.8 })); knobCap.rotation.x = Math.PI / 2; knobCap.position.set(0.19, -0.178, 0.056); mon.add(knobCap);
+const ykey = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.02, 0.008, 2, 0.004), new THREE.MeshPhysicalMaterial({ color: 0xf2c230, roughness: 0.35, clearcoat: 0.6 })); ykey.position.set(0.228, -0.172, 0.04); mon.add(ykey);
+const pwr = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.005, 24), new THREE.MeshStandardMaterial({ color: 0x2bd36b, emissive: 0x18c259, emissiveIntensity: 1.4 })); pwr.rotation.x = Math.PI / 2; pwr.position.set(-0.215, -0.178, 0.039); mon.add(pwr);
+const pwr2 = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.005, 24), new THREE.MeshStandardMaterial({ color: 0xf6e7a0, emissive: 0xc9b24a, emissiveIntensity: 0.6 })); pwr2.rotation.x = Math.PI / 2; pwr2.position.set(-0.195, -0.178, 0.039); mon.add(pwr2);
+// monitor cable down to the housing
+cart.updateMatrixWorld(true);
+const monCable = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(-0.2, 1.33, -0.01), new THREE.Vector3(-0.27, 1.22, 0.02), new THREE.Vector3(-0.2, 1.05, 0.06), new THREE.Vector3(-0.12, 0.9, 0.08), new THREE.Vector3(-0.1, UTOP + 0.01, 0.06)]), 60, 0.0055, 8), new THREE.MeshPhysicalMaterial({ color: 0xdfe3e6, roughness: 0.45 })); cart.add(monCable);
+// side receptacles on the housing (+x face): R above, L below
+const sidePanel = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.36), new THREE.MeshStandardMaterial({ map: tex(256, 460, (g, w, h) => {
+  g.fillStyle = '#e4e9ec'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#4c5961'; g.font = '700 18px sans-serif'; g.fillText('Trunk cable', 24, 34);
+  g.fillStyle = '#c6ced3'; g.beginPath(); g.roundRect(24, 46, 150, 96, 14); g.fill(); g.fillStyle = '#56636b'; g.beginPath(); g.roundRect(44, 62, 110, 64, 8); g.fill();
+  g.fillStyle = '#4c5961'; g.fillText('Test connector', 24, 214);
+  const tc = (y, col, l) => { g.fillStyle = '#c6ced3'; g.beginPath(); g.roundRect(24, y, 150, 86, 12); g.fill(); g.fillStyle = col; g.fillRect(186, y + 20, 46, 46); g.fillStyle = '#fff'; g.font = '900 30px sans-serif'; g.fillText(l, 199, y + 54); g.fillStyle = '#56636b'; for (let r = 0; r < 3; r++) for (let c = 0; c < 6; c++) { g.beginPath(); g.arc(46 + c * 21, y + 24 + r * 20, 4, 0, 7); g.fill(); } g.font = '700 18px sans-serif'; };
+  tc(232, '#23a455', 'R'); tc(340, '#d8342c', 'L');
+}), roughness: 0.55 }));
+sidePanel.position.set(0.1652, 0.47, 0.0); sidePanel.rotation.y = Math.PI / 2; cart.add(sidePanel);
+const trunkPlug = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.045, 0.06, 3, 0.01), new THREE.MeshPhysicalMaterial({ color: 0xd6dbde, roughness: 0.45, clearcoat: 0.3 })); trunkPlug.position.set(0.19, 0.583, 0.012); cart.add(trunkPlug);
+const trunkPort = new THREE.Vector3(0.215, 0.583, 0.012), testConn = new THREE.Vector3(0.18, 0.4, 0.0);
+shadowAll(cart); screen.castShadow = false; glass.castShadow = false;
+
+// ---------------- training torso ----------------
+const torso = new THREE.Group(); torso.position.set(0.5, 0, 0.12); torso.rotation.y = -0.18; scene.add(torso);
+const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.03, 48), darkPl); ped.position.y = 0.015; torso.add(ped);
+const tpole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.82, 24), metal); tpole.position.y = 0.41; torso.add(tpole);
+const T0 = 0.93;   // waist height
+// anatomical training torso: superellipse cross-sections interpolated along height, plus surface relief
+// columns: h, half-width, front depth, back depth, superellipse exponent
+const PROF = [[-0.11, .16, .1, .1, 2.3], [-0.05, .152, .097, .095, 2.3], [0.02, .141, .094, .09, 2.3], [0.1, .143, .1, .092, 2.3], [0.2, .152, .108, .096, 2.4], [0.3, .162, .114, .1, 2.5],
+  [0.38, .168, .116, .104, 2.5], [0.45, .175, .108, .104, 2.55], [0.5, .182, .092, .098, 2.6], [0.535, .174, .079, .088, 2.6], [0.56, .146, .068, .076, 2.4], [0.585, .1, .058, .064, 2.2],
+  [0.605, .064, .052, .056, 2.0], [0.62, .055, .05, .052, 2.0], [0.7, .052, .048, .05, 2.0], [0.713, .045, .041, .043, 2.0], [0.72, .001, .001, .001, 2.0]];
+const H0 = PROF[0][0], H1 = PROF[PROF.length - 1][0];
+const cr = (p0, p1, p2, p3, t) => 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+const profAt = h => { h = Math.max(H0, Math.min(H1, h)); let i = 1; while (i < PROF.length - 1 && h > PROF[i][0]) i++; const P = k => PROF[Math.max(0, Math.min(PROF.length - 1, k))]; const t = (h - P(i - 1)[0]) / (P(i)[0] - P(i - 1)[0]);
+  return [1, 2, 3, 4].map(c => cr(P(i - 2)[c], P(i - 1)[c], P(i)[c], P(i + 1)[c], t)); };
+const gau = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
+function surfL(h, phi) {   // local point (y = h) on the skin
+  const [a, bF, bB, n] = profAt(h); const sn = Math.sin(phi), cs = Math.cos(phi);
+  let x = a * Math.sign(sn) * Math.abs(sn) ** (2 / n), z = (cs >= 0 ? bF : bB) * Math.sign(cs) * Math.abs(cs) ** (2 / n);
+  const front = Math.max(0, cs), back = Math.max(0, -cs), ax = Math.abs(x);
+  let d = 0;
+  d += front * 0.013 * gau(ax, 0.075, 0.055) * gau(h, 0.41, 0.05);                 // pectorals
+  d -= front * 0.0035 * gau(ax, 0, 0.012) * gau(h, 0.42, 0.09);                     // sternal groove
+  d += front * 0.0045 * gau(h, 0.535, 0.012) * (ax > 0.025 && ax < 0.15 ? 1 : 0.2);  // clavicles
+  d += front * 0.006 * gau(h, 0.12, 0.08) * gau(ax, 0, 0.09);                       // abdomen
+  d -= front * 0.004 * gau(ax, 0, 0.006) * gau(h, 0.075, 0.006);                    // umbilicus
+  d += back * 0.009 * gau(ax, 0.08, 0.045) * gau(h, 0.44, 0.06);                    // scapulae
+  d -= back * 0.004 * gau(ax, 0, 0.012) * gau(h, 0.3, 0.22);                        // spine groove
+  const L = Math.hypot(x, z) || 1; x += d * x / L; z += d * z / L;
+  return new THREE.Vector3(x, h, z);
+}
+function nrmL(h, phi) { const e = 0.002; const du = surfL(h, phi + e).sub(surfL(h, phi - e)), dv = surfL(h + e, phi).sub(surfL(h - e, phi)); const n = du.cross(dv).normalize(); const p = surfL(h, phi); if (n.x * p.x + n.z * p.z < 0) n.negate(); return n; }
+const ellP = (h, phi, off = 0) => { const p = surfL(h, phi).add(nrmL(h, phi).multiplyScalar(off)); p.y += T0; return p; };
+const ellN = (phi, h = 0.37) => nrmL(h, phi);
+{ // body mesh
+  const NH = 150, NP = 128, pos = [], idx = [];
+  for (let i = 0; i <= NH; i++) { const h = H0 + (H1 - H0) * i / NH; for (let j = 0; j <= NP; j++) { const p = surfL(h, j / NP * Math.PI * 2); pos.push(p.x, p.y + T0, p.z); } }
+  for (let i = 0; i < NH; i++) for (let j = 0; j < NP; j++) { const a = i * (NP + 1) + j, b = a + NP + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const body = new THREE.Mesh(g, skin); torso.add(body);
+  const bot = new THREE.Mesh(new THREE.CircleGeometry(1, 64), darkPl); const [ba, bfr] = profAt(H0); bot.scale.set(ba, bfr, 1); bot.rotation.x = Math.PI / 2; bot.position.y = T0 + H0 + 0.001; torso.add(bot);
+  const neckCap = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.012, 40), new THREE.MeshPhysicalMaterial({ color: 0x8a6a4e, roughness: 0.5, clearcoat: 0.3 })); neckCap.scale.z = 0.9; neckCap.position.y = T0 + 0.716; torso.add(neckCap);
+}
+// shoulders: deltoid caps and short upper-arm stumps cut obliquely like a training mannequin
+for (const sx of [-1, 1]) {
+  const g = new THREE.Group(); g.position.set(sx * 0.17, T0 + 0.5, -0.004); g.rotation.z = sx * 0.12; torso.add(g);
+  const delt = new THREE.Mesh(new THREE.SphereGeometry(0.052, 40, 28), skin); delt.scale.set(0.9, 0.8, 0.95); g.add(delt);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.047, 0.041, 0.11, 40, 1, true), skin); arm.position.y = -0.055; g.add(arm);
+  const cutM = new THREE.MeshStandardMaterial({ color: 0xb98f74, emissive: 0x4a3426, roughness: 0.75, side: THREE.DoubleSide });
+  const cut = new THREE.Mesh(new THREE.CircleGeometry(0.041, 40), cutM); cut.rotation.x = Math.PI / 2; cut.position.y = -0.11; g.add(cut);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0412, 0.0016, 8, 40), new THREE.MeshStandardMaterial({ color: 0x8a6a4e, roughness: 0.6 })); rim.rotation.x = Math.PI / 2; rim.position.y = -0.11; g.add(rim);
+}
+// nipples (anatomical landmark for the belt height)
+const areola = new THREE.MeshStandardMaterial({ color: 0xb08068, roughness: 0.7 });
+for (const sx of [-1, 1]) { const ph = sx * 0.62, p = ellP(0.395, ph, 0.0004), n = ellN(ph, 0.395); const d = new THREE.Mesh(new THREE.CircleGeometry(0.011, 24), areola); d.position.copy(p); d.lookAt(p.clone().add(n)); torso.add(d);
+  const t = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 12, 8), areola); t.position.copy(p).add(n.clone().multiplyScalar(0.001)); torso.add(t); }
+// ICS guide band (4th–6th)
+const bandGeo = (h0, h1, off, seg = 160) => { const pos = [], idx = []; for (let i = 0; i <= seg; i++) { const ph = i / seg * Math.PI * 2; const a = ellP(h0, ph, off), b = ellP(h1, ph, off); pos.push(a.x, a.y, a.z, b.x, b.y, b.z); if (i < seg) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+const guide = new THREE.Mesh(bandGeo(0.31, 0.43, 0.004), new THREE.MeshBasicMaterial({ color: 0x3cc6cf, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+torso.add(guide);
+// belt group (height animated for "too low")
+const belt = new THREE.Group(); torso.add(belt);
+const BH = 0.37, BW = 0.05;
+const ELEC = [];
+const numTex = {}; const numT = (k, col) => numTex[k + col] || (numTex[k + col] = tex(64, 64, (g, w) => { g.fillStyle = col; g.beginPath(); g.arc(32, 32, 30, 0, 7); g.fill(); g.strokeStyle = '#e8eef5'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 27, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.fillText(k, 32, 43); }));
+function decal(p, n, size, map, up = 0) { const d = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 })); const q = p.clone(); q.y += up; d.position.copy(q); d.lookAt(q.clone().add(n)); return d; }
+function buildBelt(h) {
+  belt.clear(); ELEC.length = 0;
+  const ellN = (phi) => nrmL(h, phi);
+  const BWd = 0.062;
+  // flat silicone strap, slightly glossy
+  const strip = new THREE.Mesh(bandGeo(h - BWd / 2, h + BWd / 2, 0.005), fabric); strip.castShadow = true; belt.add(strip);
+  // overlapping tail with six closure holes on the patient's right of the sternum
+  const tailG = (() => { const pos = [], idx = [], seg = 40, a0 = -0.42, a1 = 0.03; for (let i = 0; i <= seg; i++) { const ph = a0 + (a1 - a0) * i / seg; const taper = 1 - 0.45 * Math.max(0, (ph - (a0 + 0.12)) / (a1 - a0 - 0.12)); const A = ellP(h - BWd / 2 * taper, ph, 0.0085), B = ellP(h + BWd / 2 * taper, ph, 0.0085); pos.push(A.x, A.y, A.z, B.x, B.y, B.z); if (i < seg) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; })();
+  belt.add(new THREE.Mesh(tailG, fabric));
+  for (let j = 0; j < 6; j++) { const ph = -0.3 + j * 0.055; belt.add(decal(ellP(h, ph, 0.0095), ellN(ph), 0.011, holeTex)); }
+  belt.add(decal(ellP(h, -0.37, 0.0095), ellN(-0.37), 0.018, sizeTex));
+  // closure stud (gold) under the C snap
+  { const p = ellP(h, 0.0, 0.0095), n = ellN(0); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 20), new THREE.MeshStandardMaterial({ color: 0xc8a24a, metalness: 1, roughness: 0.3 })); st.position.copy(p); st.lookAt(p.clone().add(n)); st.rotateX(Math.PI / 2); belt.add(st); }
+  const clipM = new THREE.MeshPhysicalMaterial({ color: 0xf1f3f4, roughness: 0.38, clearcoat: 0.5 });
+  const wireM = new THREE.MeshPhysicalMaterial({ color: 0xeceff1, roughness: 0.42, clearcoat: 0.4 });
+  for (let k = 1; k <= 16; k++) {
+    const phi = (k - 0.5) / 16 * Math.PI * 2 * 0.9 + 0.12;   // electrodes span the strap, leaving the closure zone at the front
+    const p = ellP(h - 0.004, phi, 0.0062), n = ellN(phi);
+    belt.add(decal(p, n, 0.024, numT(k, '#1b3768')));
+    // white snap clip: a ring around the numbered dot with a rounded lug at the top where the lead enters
+    const g = new THREE.Group(); const q = ellP(h - 0.004, phi, 0.0088); g.position.copy(q); g.lookAt(q.clone().add(n));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0128, 0.0032, 12, 40), clipM); ring.scale.z = 0.7; g.add(ring);
+    const lug = new THREE.Mesh(new THREE.CapsuleGeometry(0.0045, 0.008, 6, 12), clipM); lug.position.set(0, 0.0155, 0.0005); g.add(lug);
+    belt.add(g); ELEC.push({ k, phi, pos: p.clone(), n });
+  }
+  // lead wire: one smooth hump between neighbouring electrodes, entering each clip from the top (photo of the belt)
+  for (const [k0, k1] of [[1, 8], [16, 9]]) {
+    const pts = [], dir = Math.sign(k1 - k0);
+    for (let k = k0; dir > 0 ? k <= k1 : k >= k1; k += dir) {
+      const e = ELEC[k - 1]; const c = ellP(h + 0.014, e.phi, 0.0105); pts.push(c);
+      if (k !== k1) { const e2 = ELEC[k - 1 + dir];
+        for (const [f, dy] of [[0.18, 0.024], [0.38, 0.036], [0.5, 0.038], [0.62, 0.036], [0.82, 0.024]]) { const q = ellP(h + 0.0 + dy * 0.62, e.phi + (e2.phi - e.phi) * f, 0.0115); pts.push(q); } }
+    }
+    const w = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 420, 0.0027, 10), wireM); w.castShadow = true; belt.add(w);
+  }
+  // mid-position marker (between 8 and 9 = over the spine)
+  { const ph = (ELEC[7].phi + ELEC[8].phi) / 2; const p = ellP(h, ph, 0.009), n = ellN(ph); const m = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.05, 0.009, 3, 0.004), new THREE.MeshPhysicalMaterial({ color: 0x152f5a, roughness: 0.5, clearcoat: 0.4 })); m.position.copy(p); m.lookAt(p.clone().add(n)); belt.add(m); midP = p; }
+  // C snap (white disc) on the closure stud
+  { const p = ellP(h, 0.0, 0.016), n = ellN(0); const g = new THREE.Group(); g.position.copy(p); g.lookAt(p.clone().add(n));
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.008, 32).rotateX(Math.PI / 2), clipM)); const l = new THREE.Mesh(new THREE.PlaneGeometry(0.02, 0.02), new THREE.MeshBasicMaterial({ map: cTex, transparent: true })); l.position.z = 0.0042; g.add(l); belt.add(g); buckleP = p; }
+  cablePts();
+}
+const holeTex = tex(32, 32, (g) => { g.fillStyle = '#071226'; g.beginPath(); g.arc(16, 16, 14, 0, 7); g.fill(); });
+const sizeTex = tex(64, 64, (g) => { g.strokeStyle = '#d8e2ee'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.stroke(); g.fillStyle = '#d8e2ee'; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.fillText('M', 32, 43); });
+const cTex = tex(64, 64, (g) => { g.fillStyle = '#5c6770'; g.font = '700 44px sans-serif'; g.textAlign = 'center'; g.fillText('C', 32, 48); });
+let buckleP = new THREE.Vector3(), midP = new THREE.Vector3();
+// reference electrode on abdomen
+const ref = new THREE.Group(); { const p = ellP(0.14, 0.32, 0.004), n = ellN(0.32, 0.14); ref.position.copy(p); ref.lookAt(p.clone().add(n));
+  ref.add(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.002, 32).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.8 })));
+  const s = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.014, 0.008, 32).rotateX(Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xf1f3f4, roughness: 0.38, clearcoat: 0.5 })); s.position.z = 0.005; ref.add(s);
+  const rl = new THREE.Mesh(new THREE.PlaneGeometry(0.022, 0.011), new THREE.MeshBasicMaterial({ map: tex(64, 32, (g) => { g.fillStyle = '#5c6770'; g.font = '700 22px sans-serif'; g.textAlign = 'center'; g.fillText('Ref', 32, 24); }), transparent: true })); rl.position.z = 0.0095; ref.add(rl); torso.add(ref); }
+// cables
+let cableL = null, cableR = null, cableRef = null;
+const worldOf = (obj, v) => obj.localToWorld(v.clone());
+function tube(points, mat, r = 0.006) { return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 120, r, 10), mat); }
+const greyM = new THREE.MeshPhysicalMaterial({ color: 0xaeb5ba, roughness: 0.42, clearcoat: 0.3 });
+const trunkM = new THREE.MeshPhysicalMaterial({ color: 0xd9dee1, roughness: 0.45, clearcoat: 0.3 });
+// Patient cable connector box (end of the belt cable): grey body, dark top panel with symbols, coloured R / L block, open socket at the front
+const boxMk = (col, letter) => { const g = new THREE.Group();
+  const body = new THREE.Mesh(new RoundedBoxGeometry(0.115, 0.042, 0.055, 4, 0.012), greyM); g.add(body);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, 0.04, 20), greyM); neck.rotation.z = Math.PI / 2; neck.position.x = 0.074; g.add(neck);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.046), new THREE.MeshBasicMaterial({ map: tex(256, 132, (c, w, hh) => {
+    c.fillStyle = '#c4c9cd'; c.fillRect(0, 0, w, hh);
+    c.fillStyle = '#2b3440'; c.beginPath(); c.roundRect(150, 8, 98, 54, 8); c.fill(); c.strokeStyle = '#cfd6dc'; c.lineWidth = 3; c.strokeRect(184, 22, 30, 26);
+    c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(178, 112); c.lineTo(196, 78); c.lineTo(214, 112); c.closePath(); c.fill(); c.fillStyle = '#222'; c.font = '900 24px sans-serif'; c.textAlign = 'center'; c.fillText('!', 196, 108);
+    c.fillStyle = '#2a64c8'; c.beginPath(); c.arc(236, 96, 14, 0, 7); c.fill();
+    c.fillStyle = col; c.beginPath(); c.roundRect(8, 8, 132, 116, 8); c.fill(); c.fillStyle = '#fff'; c.font = '900 64px sans-serif'; c.fillText(letter, 74, 92); }) }));
+  top.rotation.x = -Math.PI / 2; top.rotation.z = Math.PI; top.position.set(-0.008, 0.0212, 0); g.add(top);
+  const sock = new THREE.Mesh(new THREE.PlaneGeometry(0.044, 0.026), new THREE.MeshBasicMaterial({ map: tex(128, 76, (c, w, hh) => { c.fillStyle = '#3a4248'; c.fillRect(0, 0, w, hh); c.fillStyle = '#1a1f23'; c.fillRect(8, 8, w - 16, hh - 16); c.fillStyle = '#9aa3a9'; for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) c.fillRect(16 + i * 11, 24 + r * 18, 6, 8); }) }));
+  sock.rotation.y = -Math.PI / 2; sock.position.x = -0.0581; g.add(sock);
+  shadowAll(g); scene.add(g); return g; };
+const plugMk = (col) => { const g = new THREE.Group(); const p = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.026, 0.036, 3, 0.007), new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.4, clearcoat: 0.5 })); g.add(p);
+  const strain = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.01, 0.03, 16), trunkM); strain.rotation.z = Math.PI / 2; strain.position.x = -0.032; g.add(strain); shadowAll(g); scene.add(g); return g; };
+const boxR = boxMk('#23a455', 'R'), boxL = boxMk('#d8342c', 'L');
+const plugR = plugMk(0x23a455), plugL = plugMk(0xd8342c);
+boxR.position.set(0.1, 0.62, 0.36); boxR.rotation.y = 0.55; boxL.position.set(0.16, 0.56, 0.48); boxL.rotation.y = 0.45;
+let cableC = null, trunk = null, brR = null, brL = null, calib = false, prePh = false;
+const splitP = new THREE.Vector3(-0.12, 0.5, 0.36);
+function cablePts() {
+  [cableL, cableR, cableRef, cableC, trunk, brR, brL].forEach(c => c && scene.remove(c));
+  if (calib) { // calibration: the green / red trunk plugs sit in the R / L test sockets on the side of the EIT module
+    cart.updateMatrixWorld(true); const tp = worldOf(cart, trunkPort), sp = worldOf(cart, new THREE.Vector3(0.36, 0.5, 0.2));
+    const seat = [[plugR, 0.435], [plugL, 0.35]];
+    for (const [pl, y] of seat) { pl.position.copy(worldOf(cart, new THREE.Vector3(0.188, y, 0.0227))); pl.rotation.y = cart.rotation.y + Math.PI; }
+    const pT = pl => worldOf(pl, new THREE.Vector3(-0.047, 0, 0)), pA = pl => worldOf(pl, new THREE.Vector3(-1, 0, 0)).sub(pl.position).normalize();
+    trunk = tube([tp, worldOf(cart, trunkPort.clone().add(new THREE.Vector3(0.1, -0.02, 0.0))), sp.clone().add(new THREE.Vector3(0, 0.1, -0.08)), sp], trunkM, 0.0068);
+    brR = tube([sp, sp.clone().add(new THREE.Vector3(-0.04, -0.01, -0.05)), pT(plugR).add(pA(plugR).multiplyScalar(0.08)), pT(plugR)], trunkM, 0.0045);
+    brL = tube([sp, sp.clone().add(new THREE.Vector3(-0.04, -0.06, -0.04)), pT(plugL).add(pA(plugL).multiplyScalar(0.08)), pT(plugL)], trunkM, 0.0045);
+    cableL = cableR = cableRef = cableC = null; for (const c of [trunk, brR, brL]) { c.castShadow = true; scene.add(c); } return;
+  }
+  torso.updateMatrixWorld(true); cart.updateMatrixWorld(true); boxR.updateMatrixWorld(true); boxL.updateMatrixWorld(true);
+  const h = beltH, e1 = ELEC[0], e16 = ELEC[15];
+  const lp = worldOf(torso, ellP(h + 0.014, e1.phi - 0.03, 0.012)), rp = worldOf(torso, ellP(h + 0.014, e16.phi + 0.03, 0.012));
+  const bRear = b => worldOf(b, new THREE.Vector3(0.094, 0, 0)), bFront = b => worldOf(b, new THREE.Vector3(-0.058, 0, 0)), bAxis = b => worldOf(b, new THREE.Vector3(1, 0, 0)).sub(b.position).normalize();
+  const dn = (p, dy, dx = 0, dz = 0.03) => p.clone().add(new THREE.Vector3(dx, dy, dz));
+  // grey patient cables: belt → R / L boxes
+  cableL = tube([lp, dn(lp, -0.05, 0.01, 0.03), dn(lp, -0.2, 0.0, 0.08), bRear(boxL).add(bAxis(boxL).multiplyScalar(0.14)).add(new THREE.Vector3(0, 0.06, 0)), bRear(boxL).add(bAxis(boxL).multiplyScalar(0.03)), bRear(boxL)], greyM, 0.0045);
+  cableR = tube([rp, dn(rp, -0.05, -0.01, 0.03), dn(rp, -0.2, -0.02, 0.08), bRear(boxR).add(bAxis(boxR).multiplyScalar(0.14)).add(new THREE.Vector3(0, 0.08, 0)), bRear(boxR).add(bAxis(boxR).multiplyScalar(0.03)), bRear(boxR)], greyM, 0.0045);
+  // green / red trunk plugs seated in the box sockets
+  for (const [pl, b] of [[plugR, boxR], [plugL, boxL]]) { pl.position.copy(bFront(b)).add(bAxis(b).multiplyScalar(-0.02)); pl.rotation.y = b.rotation.y; }
+  const pTail = pl => worldOf(pl, new THREE.Vector3(-0.047, 0, 0)), pAx = pl => worldOf(pl, new THREE.Vector3(-1, 0, 0)).sub(pl.position).normalize();
+  // trunk cable: module port → split → two branches to the plugs
+  const tp = worldOf(cart, trunkPort);
+  trunk = tube([tp, worldOf(cart, trunkPort.clone().add(new THREE.Vector3(0.1, -0.05, 0))), new THREE.Vector3((tp.x + splitP.x) / 2, 0.38, (tp.z + splitP.z) / 2), splitP], trunkM, 0.0068);
+  brR = tube([splitP, splitP.clone().add(new THREE.Vector3(0.05, 0.02, 0.0)), pTail(plugR).add(pAx(plugR).multiplyScalar(0.07)), pTail(plugR)], trunkM, 0.0045);
+  brL = tube([splitP, splitP.clone().add(new THREE.Vector3(0.05, -0.02, 0.04)), pTail(plugL).add(pAx(plugL).multiplyScalar(0.07)), pTail(plugL)], trunkM, 0.0045);
+  // thin white C and Ref leads branching from the R patient cable
+  const rfp = worldOf(torso, ref.position.clone()), cp = worldOf(torso, buckleP.clone()), jn = dn(rp, -0.12, -0.02, 0.06);
+  cableRef = tube([rfp, dn(rfp, -0.03, -0.01, 0.02), jn.clone().add(new THREE.Vector3(0, -0.02, 0.01)), jn], wireMat, 0.0018);
+  cableC = tube([cp, dn(cp, -0.035, -0.01, 0.015), jn.clone().add(new THREE.Vector3(0, 0.03, 0.0)), jn], wireMat, 0.0018);
+  for (const c of [cableL, cableR, cableRef, cableC, trunk, brR, brL]) { c.castShadow = true; scene.add(c); }
+}
+const wireMat = new THREE.MeshPhysicalMaterial({ color: 0xeceff1, roughness: 0.42, clearcoat: 0.4 });
+// size-selection placard beside the mannequin (shown in the belt-size step)
+const sizeSign = new THREE.Group(); scene.add(sizeSign); sizeSign.visible = false;
+{ const t = tex(920, 560, (g, w, h) => {
+    g.fillStyle = '#f6f8fa'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b7c2ca'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#22313a'; g.font = '700 40px sans-serif'; g.fillText('量測胸圍，選擇合適的綁帶', 40, 62);
+    g.font = '600 30px sans-serif'; g.fillStyle = '#55636c'; g.fillText('Size in cm', 540, 118);
+    const rows = [['XXL', '124 – 150', '#a58bc0'], ['XL', '106 – 127', '#9b877a'], ['L', '92 – 110', '#a3303a'], ['M', '80 – 96', '#2b5ca8'], ['S', '70 – 85', '#4f86c6']];
+    rows.forEach(([a, b, col], i) => { const y = 140 + i * 62;
+      g.strokeStyle = col; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(50, y + 36); g.bezierCurveTo(130, y + 8, 220, y + 60, 330, y + 22); g.stroke();
+      g.fillStyle = col; g.fillRect(380, y, 130, 50); g.fillStyle = '#fff'; g.font = '700 34px sans-serif'; g.textAlign = 'center'; g.fillText(a, 445, y + 37); g.textAlign = 'left';
+      g.fillStyle = '#22313a'; g.font = '600 34px sans-serif'; g.fillText(b, 540, y + 38); g.strokeStyle = '#c9d2d8'; g.lineWidth = 2; g.beginPath(); g.moveTo(535, y + 56); g.lineTo(880, y + 56); g.stroke(); });
+    g.fillStyle = '#c0392b'; g.font = '700 34px sans-serif'; g.fillText('※ 尺寸介於中間值，選較大的尺寸', 40, 510);
+  });
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.304), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })); panel.position.y = 1.2; panel.castShadow = true; sizeSign.add(panel);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.514, 0.318, 0.012), darkPl); back.position.set(0, 1.2, -0.0075); sizeSign.add(back);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1.05, 16), metal); pole.position.set(0, 0.525, -0.02); sizeSign.add(pole);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.02, 32), darkPl); base.position.y = 0.01; sizeSign.add(base);
+  sizeSign.position.set(1.02, 0, 0.22); sizeSign.rotation.y = -0.35; }
+
+const bootL = boxL, bootR = boxR;
+let beltH = BH, beltTarget = BH;
+buildBelt(beltH);
+shadowAll(torso);
+
+// ---------------- live screen ----------------
+let mode = 'standby', low = false, t0 = performance.now();
+const rr = (x, y, w, h, r, f) => { sg.beginPath(); sg.roundRect(x, y, w, h, r); sg.fillStyle = f; sg.fill(); };
+const txt = (s, x, y, f, c, a = 'left') => { sg.font = f; sg.fillStyle = c; sg.textAlign = a; sg.fillText(s, x, y); };
+const KEYS = { diag: ['Conduct analysis', 'PEEP trial analysis', 'RVD', 'Main view'], standby: ['Start/Standby', 'Device check', 'Patient data'], device: ['Start/Standby', 'Device check', 'Patient data'], signal: ['Signal check', 'System setup', 'Start'], main: ['Signal check', 'Enhance contrast', 'Set ROI', 'Freeze'], enhance: ['Signal check', 'Enhance contrast', 'Set ROI', 'Freeze'] };
+const HOT = { diag: 1, standby: 0, device: 1, signal: 0, main: -1, enhance: 1 };
+function header(title, sub) {
+  const g = sg.createLinearGradient(0, 0, 0, 56); g.addColorStop(0, '#4a86dc'); g.addColorStop(1, '#2a62b4'); sg.fillStyle = g; sg.fillRect(0, 0, 1024, 56); sg.fillStyle = '#fff'; sg.fillRect(511, 6, 3, 14);
+  txt(title, 470, 38, '700 28px sans-serif', '#fff', 'center'); txt(sub, 18, 36, '500 18px sans-serif', '#d6e6ff'); txt('18:51', 1000, 36, '500 18px sans-serif', '#d6e6ff', 'right');
+}
+function keys(m, dark) {
+  sg.fillStyle = dark ? '#0d1116' : '#cfd8dc'; sg.fillRect(884, 56, 140, 584);
+  KEYS[m].forEach((k, i) => { const hot = HOT[m] === i; rr(890, 66 + i * 70, 126, 60, 6, hot ? '#ffd666' : '#cfe8dc'); txt(k, 953, 102 + i * 70, '700 15px sans-serif', hot ? '#1b1400' : '#1f3a33', 'center'); });
+  for (let i = KEYS[m].length; i < 8; i++) rr(890, 66 + i * 70, 126, 60, 6, dark ? '#2a3b39' : '#dfeee7');
+}
+function lungImg(cx, cy, s, t, contrast, box = true) {
+  const W = 360 * s, H = 300 * s;
+  if (box) { sg.fillStyle = '#04070c'; sg.fillRect(cx - W / 2, cy - H / 2, W, H); sg.strokeStyle = '#2a3a48'; sg.lineWidth = 1.5; sg.strokeRect(cx - W / 2, cy - H / 2, W, H);
+    sg.strokeStyle = 'rgba(120,150,180,.18)'; sg.lineWidth = 1; for (let i = 1; i < 4; i++) { sg.beginPath(); sg.moveTo(cx - W / 2, cy - H / 2 + i * H / 4); sg.lineTo(cx + W / 2, cy - H / 2 + i * H / 4); sg.stroke(); } }
+  sg.save(); sg.beginPath(); sg.ellipse(cx, cy + 6 * s, 160 * s, 118 * s, 0, 0, 7); sg.fillStyle = '#020a2e'; sg.fill(); sg.strokeStyle = '#6f7f8c'; sg.lineWidth = 2; sg.stroke(); sg.clip();
+  const br = 0.6 + 0.4 * Math.sin(t * 2.1);
+  const blob = (x, y, rx, ry, k) => { const g = sg.createRadialGradient(x, y, 2, x, y, Math.max(rx, ry)); const a = Math.min(1, br * k * contrast);
+    g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.25, `rgba(140,215,255,${a})`); g.addColorStop(0.55, `rgba(30,70,255,${a * 0.95})`); g.addColorStop(0.85, `rgba(16,30,200,${a * 0.6})`); g.addColorStop(1, 'rgba(10,20,120,0)');
+    sg.fillStyle = g; sg.beginPath(); sg.ellipse(x, y, rx, ry, 0, 0, 7); sg.fill(); };
+  blob(cx - 62 * s, cy + 2 * s, 92 * s, 96 * s, 0.85); blob(cx + 64 * s, cy + 2 * s, 88 * s, 92 * s, 0.8); blob(cx, cy - 16 * s, 120 * s, 60 * s, 0.45);
+  sg.fillStyle = '#020a2e'; sg.beginPath(); sg.ellipse(cx, cy + 74 * s, 30 * s, 26 * s, 0, 0, 7); sg.fill();
+  if (low) { const a = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2.1 + Math.PI)); for (const sx of [-1, 1]) { const x = cx + sx * 128 * s, g = sg.createRadialGradient(x, cy + 30 * s, 2, x, cy + 30 * s, 62 * s); g.addColorStop(0, `rgba(235,110,255,${a})`); g.addColorStop(0.5, `rgba(170,60,235,${a * 0.85})`); g.addColorStop(1, 'rgba(120,30,200,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(x, cy + 30 * s, 56 * s, 80 * s, 0, 0, 7); sg.fill(); } }
+  sg.restore();
+  sg.setLineDash([5, 5]); sg.strokeStyle = 'rgba(255,255,255,.35)'; sg.lineWidth = 1; sg.beginPath(); sg.moveTo(cx, cy - 112 * s); sg.lineTo(cx, cy + 124 * s); sg.moveTo(cx - 160 * s, cy + 6 * s); sg.lineTo(cx + 160 * s, cy + 6 * s); sg.stroke(); sg.setLineDash([]);
+  const tag = (l, x, y) => { sg.font = '600 12px sans-serif'; const w = sg.measureText(l).width + 10; sg.fillStyle = 'rgba(10,16,24,.85)'; sg.fillRect(x - w / 2, y - 11, w, 16); sg.strokeStyle = '#6f7f8c'; sg.strokeRect(x - w / 2, y - 11, w, 16); txt(l, x, y + 1, '600 12px sans-serif', '#dfe7ec', 'center'); };
+  tag('Ventral', cx, cy - H / 2 + 14); tag('Dorsal', cx, cy + H / 2 - 6); tag('R', cx - 150 * s, cy + 10 * s); tag('L', cx + 150 * s, cy + 10 * s);
+}
+function wave(x, y, w, h, t, ph, amp, col, label, val) {
+  sg.strokeStyle = '#1d2830'; sg.lineWidth = 1; sg.strokeRect(x, y, w, h);
+  sg.beginPath(); for (let i = 0; i <= w; i += 3) { const tt = t * 1.2 - (w - i) / 120 + ph; const v = Math.max(0, Math.sin(tt * 2.1)) ** 1.6; const yy = y + h - 8 - v * (h - 16) * amp; i ? sg.lineTo(x + i, yy) : sg.moveTo(x + i, yy); }
+  sg.strokeStyle = col; sg.lineWidth = 2.4; sg.stroke(); txt(label, x + 8, y + 20, '500 15px sans-serif', '#9fb2bb');
+  if (val != null) { rr(x + w + 8, y, 74, h, 6, '#0e1a20'); txt(val, x + w + 45, y + h / 2 + 12, '900 32px sans-serif', col, 'center'); txt('%', x + w + 72, y + h - 8, '500 13px sans-serif', '#8fa3ad', 'right'); }
+}
+
+function mainHeader(t) {
+  sg.fillStyle = '#4a72c4'; sg.fillRect(0, 0, 1024, 52); sg.strokeStyle = 'rgba(255,255,255,.18)'; sg.lineWidth = 1; for (const x of [150, 306, 518, 690]) { sg.beginPath(); sg.moveTo(x, 0); sg.lineTo(x, 52); sg.stroke(); }
+  txt('- - -', 14, 18, '400 11px sans-serif', '#dbe6ff'); txt('11:25', 228, 18, '400 11px sans-serif', '#dbe6ff', 'center');
+  txt('Artifact filter activated', 412, 36, '400 10px sans-serif', '#eaf0ff', 'center'); txt('Low pass 50 [/min]', 412, 47, '400 10px sans-serif', '#eaf0ff', 'center');
+  txt('High', 604, 18, '600 10px sans-serif', '#fff', 'center'); sg.fillStyle = '#fff'; sg.fillRect(601, 22, 6, 18); txt('Signal quality', 604, 47, '600 9px sans-serif', '#eaf0ff', 'center');
+  txt(mode === 'enhance' ? 'Enhance contrast ON' : '', 760, 30, '600 12px sans-serif', '#ffe9a8', 'center');
+}
+function keysMain(dark, hotIdx, custom) {
+  sg.fillStyle = dark ? '#101614' : '#d6f6ea'; sg.fillRect(884, 52, 140, 588);
+  const L = custom || ['Views...', 'Freeze display', 'Export screenshot', 'Mark event...', 'Data review...', 'Record', '', 'Signal check...', 'System setup...', 'Start/ Standby...'];
+  const ys = custom ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => 64 + i * 56) : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => i < 7 ? 58 + i * 58 : 458 + (i - 7) * 58);
+  L.forEach((l, i) => { if (!l) return; const exp = !custom && i === 2; rr(902, ys[i] + 2, 110, 46, 3, exp ? '#17a68c' : dark ? '#2a403a' : '#b5dccd'); l.split(' ').reduce((a, w) => { const last = a[a.length - 1]; if (last && (last + ' ' + w).length < 13) a[a.length - 1] = last + ' ' + w; else a.push(w); return a; }, []).forEach((ln, k, arr) => txt(ln, 957, ys[i] + 28 - (arr.length - 1) * 6 + k * 12, '400 10px sans-serif', exp ? '#fff' : dark ? '#d6ece4' : '#16352c', 'center')); });
+}
+function thorax(cx, cy, rx, ry, tt, c) {
+  sg.save(); sg.beginPath(); sg.ellipse(cx, cy, rx, ry, 0, 0, 7); sg.fillStyle = '#00000c'; sg.fill(); sg.strokeStyle = '#8c8c8c'; sg.lineWidth = 5; sg.stroke(); sg.clip();
+  const br = 0.8 + 0.2 * Math.sin(tt * 2.1), blob = (x, y, ax, ay, k) => { const a = Math.min(1, br * k * c), g = sg.createRadialGradient(x, y, 2, x, y, Math.max(ax, ay));
+    g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(0.28, `rgba(170,190,255,${a})`); g.addColorStop(0.55, `rgba(30,40,255,${a * 0.95})`); g.addColorStop(1, 'rgba(10,10,120,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(x, y, ax, ay, 0, 0, 7); sg.fill(); };
+  blob(cx - rx * 0.3, cy - ry * 0.12, rx * 0.8, ry * 1.05, 1.25); blob(cx + rx * 0.42, cy + ry * 0.1, rx * 0.4, ry * 0.55, 0.3);
+  if (low) { const a = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(tt * 2.1 + Math.PI)); for (const sx of [-1, 1]) { const x = cx + sx * rx * 0.82, g = sg.createRadialGradient(x, cy + ry * 0.2, 2, x, cy + ry * 0.2, ry * 0.8); g.addColorStop(0, `rgba(235,110,255,${a})`); g.addColorStop(0.5, `rgba(160,40,200,${a * 0.8})`); g.addColorStop(1, 'rgba(120,30,200,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(x, cy + ry * 0.2, rx * 0.34, ry * 0.9, 0, 0, 7); sg.fill(); } }
+  sg.restore(); sg.fillStyle = '#8c8c8c'; sg.beginPath(); sg.ellipse(cx, cy + ry, rx * 0.12, ry * 0.12, 0, Math.PI, 0); sg.fill();
+}
+function draw(now) {
+  const t = (now - t0) / 1000;
+  if (mode === 'boot') {
+    sg.fillStyle = '#f1f4f6'; sg.fillRect(0, 0, 1024, 640); { const g = sg.createLinearGradient(0, 0, 0, 62); g.addColorStop(0, '#4a86dc'); g.addColorStop(1, '#2a62b4'); sg.fillStyle = g; sg.fillRect(0, 0, 1024, 62); }
+    txt('PulmoVista 500', 880, 560, '500 20px sans-serif', '#7a8a93', 'center'); txt('Please wait for the system to start up…', 120, 575, '500 15px sans-serif', '#4a5a63'); rr(120, 590, 640, 14, 3, '#dfe6ea'); rr(120, 590, 640 * Math.min(1, (t % 7) / 5), 14, 3, '#2f6fc4');
+  } else if (mode === 'standby' || mode === 'device' || mode === 'fault') {
+    sg.fillStyle = '#e9eef0'; sg.fillRect(0, 0, 1024, 640); header('Standby', 'Adult'); keys(mode === 'device' ? 'device' : 'standby', false);
+    if (mode === 'fault') txt('Electrode belt not detected', 790, 36, '600 20px sans-serif', '#fff', 'center');
+    rr(60, 100, 780, 470, 14, '#fff'); txt(mode === 'device' ? 'Device check' : 'Start / Standby', 90, 150, '700 26px sans-serif', '#22313a');
+    if (mode === 'standby' || mode === 'fault') {
+      const row = (y, l, a, b, on) => { txt(l, 90, y + 34, '500 20px sans-serif', '#33424a'); rr(380, y + 8, 110, 40, 6, on === 0 ? '#2f6fc4' : '#dfe6ea'); txt(a, 435, y + 35, '700 17px sans-serif', on === 0 ? '#fff' : '#33424a', 'center'); rr(505, y + 8, 110, 40, 6, on === 1 ? '#2f6fc4' : '#dfe6ea'); txt(b, 560, y + 35, '700 17px sans-serif', on === 1 ? '#fff' : '#33424a', 'center'); };
+      row(170, 'Measurements', 'Start', 'Standby', -1); sg.strokeStyle = '#d8342c'; sg.lineWidth = 3; sg.strokeRect(376, 174, 118, 48);
+      if (mode === 'fault') { sg.fillStyle = 'rgba(233,238,240,.7)'; sg.fillRect(380, 178, 110, 40); }
+      row(240, 'EIT measurements', 'On', 'Off', 0); row(310, 'PressurePod measurements', 'On', 'Off', 1);
+      txt('New patient?', 90, 420, '500 18px sans-serif', '#33424a'); rr(380, 398, 110, 40, 6, '#dfe6ea'); txt('New patient', 435, 424, '600 15px sans-serif', '#33424a', 'center'); rr(505, 398, 110, 40, 6, '#dfe6ea'); txt('Patient data', 560, 424, '600 15px sans-serif', '#33424a', 'center');
+      txt(mode === 'fault' ? 'Electrode belt not detected' : 'Electrode belt connected', 112, 520, '500 18px sans-serif', mode === 'fault' ? '#c0392b' : '#4a5a63'); sg.fillStyle = mode === 'fault' ? '#d8342c' : '#23a455'; sg.beginPath(); sg.arc(96, 514, 8, 0, 7); sg.fill(); }
+    else { const p = Math.min(1, (t % 5) / 3.2); txt('Testing device…', 120, 230, '500 22px sans-serif', '#4a5a63'); rr(120, 260, 600, 28, 14, '#dfe6ea'); rr(120, 260, 600 * p, 28, 14, '#2f6fc4');
+      const ok = p >= 1; sg.fillStyle = ok ? '#23c45e' : '#c8d2d8'; sg.beginPath(); sg.arc(150, 380, 28, 0, 7); sg.fill(); if (ok) { sg.fillStyle = 'rgba(35,196,94,.25)'; sg.beginPath(); sg.arc(150, 380, 42, 0, 7); sg.fill(); }
+      txt(ok ? 'Device check passed' : 'Please wait', 200, 390, '700 26px sans-serif', ok ? '#178a44' : '#7a8a93'); txt('Press the rotary knob to confirm', 120, 480, '500 20px sans-serif', '#6b7b84'); }
+  } else if (mode === 'signal') {
+    // Dräger "Signal check" dialog (electrode resistance ring + bars), modelled on the training-slide screenshot
+    sg.fillStyle = '#000'; sg.fillRect(0, 0, 1024, 640); mainHeader(t); keysMain(false, -1);
+    const X = 24, Y = 62, W = 846, H = 568; sg.fillStyle = '#e9f9f3'; sg.fillRect(X, Y, W, H); sg.strokeStyle = '#111'; sg.lineWidth = 2; sg.strokeRect(X, Y, W, H);
+    sg.fillStyle = '#fff'; sg.fillRect(X + 1, Y + 1, W - 2, 30); txt('Signal check', X + 12, Y + 22, '600 16px sans-serif', '#111'); rr(X + W - 46, Y + 3, 40, 25, 3, '#cfe9de'); txt('✕', X + W - 26, Y + 22, '700 16px sans-serif', '#111', 'center');
+    txt('Electrode resistance', X + 10, Y + 52, '400 13px sans-serif', '#223');
+    const cx = 450, cy = 168, RX = 96, RY = 58, fixed = (t % 8) > 5, bad = k => !fixed && k === 12, weak = k => !fixed && k === 6;
+    sg.setLineDash([4, 4]); sg.strokeStyle = '#8a9a94'; sg.lineWidth = 1; sg.beginPath(); sg.moveTo(cx, cy - RY - 8); sg.lineTo(cx, cy + RY + 8); sg.moveTo(cx - RX - 8, cy); sg.lineTo(cx + RX + 8, cy); sg.stroke(); sg.setLineDash([]);
+    sg.strokeStyle = '#7d8c87'; sg.lineWidth = 1.5; sg.beginPath(); sg.ellipse(cx, cy, RX, RY, 0, 0, 7); sg.stroke();
+    txt('Anterior', cx, cy - RY - 20, '400 12px sans-serif', '#223', 'center'); txt('Posterior', cx, cy + RY + 28, '400 12px sans-serif', '#223', 'center'); txt('Right', cx - RX - 18, cy + 4, '400 12px sans-serif', '#223', 'right'); txt('Left', cx + RX + 18, cy + 4, '400 12px sans-serif', '#223');
+    for (let k = 1; k <= 16; k++) { const ph = (k - 0.5) / 16 * Math.PI * 2, x = cx + RX * Math.sin(ph), y = cy - RY * Math.cos(ph); const c = bad(k) ? '#e5201b' : weak(k) ? '#ffffff' : '#9aa3a8';
+      sg.fillStyle = c; sg.strokeStyle = '#777'; sg.lineWidth = 1; sg.beginPath(); sg.arc(x, y, 8, 0, 7); sg.fill(); sg.stroke(); txt(String(k), x, y + 3.5, '400 9px sans-serif', c === '#ffffff' ? '#333' : '#fff', 'center'); }
+    // bars
+    const bx = 76, by = 316, bw = 676, bh = 236, ys = v => by + bh - v / 600 * bh; txt('Ohm', X + 10, by - 24, '400 12px sans-serif', '#223');
+    sg.fillStyle = '#f4fffb'; sg.fillRect(bx, by, bw, bh); sg.strokeStyle = '#222'; sg.lineWidth = 1; sg.strokeRect(bx, by, bw, bh);
+    sg.setLineDash([3, 4]); sg.strokeStyle = '#555'; for (let v = 100; v < 600; v += 100) { sg.beginPath(); sg.moveTo(bx, ys(v)); sg.lineTo(bx + bw, ys(v)); sg.stroke(); } sg.setLineDash([]);
+    for (let v = 0; v <= 600; v += 100) txt(String(v), bx - 6, ys(v) + 4, '400 10px sans-serif', '#223', 'right');
+    sg.strokeStyle = '#ff1a1a'; sg.lineWidth = 2; sg.beginPath(); sg.moveTo(bx, ys(300)); sg.lineTo(bx + bw, ys(300)); sg.stroke();
+    const vals = [116, 98, 83, 58, 105, 107, 97, 105, 101, 110, 126, 84, 91, 110, 122, 113]; vals[5] = weak(6) ? 245 : 107; vals[11] = bad(12) ? 377 : 96;
+    for (let k = 1; k <= 16; k++) { const v = vals[k - 1], x = bx + 10 + (k - 1) * 41.4, isBad = v > 300; sg.fillStyle = isBad ? '#ff1a1a' : '#10b7f4'; sg.fillRect(x, ys(v), 24, by + bh - ys(v)); txt(String(v), x + 12, by - 4, '400 10px sans-serif', '#223', 'center'); txt(String(k), x + 12, by + bh + 14, '400 10px sans-serif', '#223', 'center'); }
+    txt('Electrode number', bx + bw / 2, by + bh + 30, '400 11px sans-serif', '#223', 'center');
+    const rx = 772; sg.fillStyle = '#f4fffb'; sg.fillRect(rx, by, 34, bh); sg.strokeStyle = '#222'; sg.strokeRect(rx, by, 34, bh); sg.strokeStyle = '#ff1a1a'; sg.lineWidth = 2; sg.beginPath(); sg.moveTo(rx, ys(400)); sg.lineTo(rx + 34, ys(400)); sg.stroke();
+    sg.fillStyle = '#10b7f4'; sg.fillRect(rx + 6, ys(349), 22, by + bh - ys(349)); txt('349', rx + 17, by - 4, '400 10px sans-serif', '#223', 'center'); txt('Ref.', rx + 17, by + bh + 14, '400 10px sans-serif', '#223', 'center');
+    txt('Restart calibration', X + 10, Y + H - 16, '400 12px sans-serif', '#223'); rr(X + 700, Y + H - 42, 66, 28, 3, '#d7e6e0'); txt('Start', X + 733, Y + H - 23, '400 11px sans-serif', '#8a9893', 'center');
+    txt(fixed ? '補塗 Jelly 後：全部正常（灰色）' : '白色＝第 6 導極接觸不良；紅色＝第 12 導極（> 300 Ω）', 580, 150, '700 15px sans-serif', fixed ? '#157a3d' : '#b42318');
+  } else if (mode === 'analysis') {
+    // "Conduct analysis" dialog as seen on the bedside unit after the PEEP trial: pick the A–H windows on the Global trace
+    sg.fillStyle = '#000'; sg.fillRect(0, 0, 1024, 640); mainHeader(t); keysMain(false, -1, ['Help...', '', 'Export screenshot', 'Mark event...', 'Data review...', 'Record', '', 'Conduct analysis', 'Capture analysis', 'Create report']);
+    const X = 24, Y = 64, W = 846, H = 560; sg.fillStyle = '#dfe9f1'; sg.fillRect(X, Y, W, H); sg.strokeStyle = '#111'; sg.lineWidth = 2; sg.strokeRect(X, Y, W, H);
+    sg.fillStyle = '#fff'; sg.fillRect(X + 1, Y + 1, W - 2, 28); txt('Conduct analysis', X + 12, Y + 20, '600 15px sans-serif', '#111'); rr(X + W - 46, Y + 3, 40, 22, 3, '#cfdce8'); txt('✕', X + W - 26, Y + 20, '700 15px sans-serif', '#111', 'center');
+    const gx = X + 36, gy = Y + 56, gw = W - 80, gh = 190; sg.fillStyle = '#0a0d12'; sg.fillRect(gx, gy, gw, gh); txt('Global', gx + 4, gy - 6, '600 11px sans-serif', '#223');
+    sg.beginPath(); for (let i = 0; i <= gw; i += 1.5) { const u = i / gw, env = u < 0.55 ? 8 + u * 60 : 41 - (u - 0.55) * 40, base = u < 0.55 ? gh - 30 - u * 120 : gh - 96 + (u - 0.55) * 120; sg.lineTo(gx + i, gy + base + Math.sin(i * 0.9) * env * 0.5); } sg.strokeStyle = '#e9f0f4'; sg.lineWidth = 1; sg.stroke();
+    const n = 8, x0 = gx + gw * 0.63, dx = (gw * 0.34) / n, sel = Math.min(n, Math.floor((t % 6) / 0.6));
+    for (let i = 0; i < n; i++) { sg.fillStyle = i < sel ? 'rgba(90,150,240,.62)' : 'rgba(90,150,240,.28)'; sg.fillRect(x0 + i * dx, gy + 16, dx * 0.62, gh - 16); rr(x0 + i * dx, gy, dx * 0.62, 15, 2, '#aebfee'); txt(String.fromCharCode(65 + i), x0 + i * dx + dx * 0.31, gy + 12, '700 10px sans-serif', '#10204a', 'center'); }
+    txt('11:30', gx, gy + gh + 14, '400 10px sans-serif', '#334'); txt('11:39', gx + gw, gy + gh + 14, '400 10px sans-serif', '#334', 'right');
+    txt('Start analysis', X + 30, Y + 292, '600 13px sans-serif', '#223'); const bs = [['Recruitment', false], ['PEEP trial', true], ['Customized', false]]; bs.forEach(([l, on], i) => { rr(X + 170 + i * 150, Y + 274, 138, 32, 4, on ? '#18a6a0' : '#c9d7e2'); txt(l, X + 239 + i * 150, Y + 295, '600 13px sans-serif', on ? '#fff' : '#334', 'center'); });
+    txt('① 在 Global 曲線上框選遞減 PEEP 的 A–H 區段', X + 30, Y + 350, '700 17px sans-serif', '#1b3a52'); txt('② 選「PEEP trial」開始分析', X + 30, Y + 384, '700 17px sans-serif', '#1b3a52'); txt('③ 出現「Conducting analysis…」→ 進入 Diagnostic view', X + 30, Y + 418, '700 17px sans-serif', '#1b3a52');
+    if (t % 6 > 4.2) { rr(X + 470, Y + 2, 230, 24, 3, '#2d6fd0'); txt('Conducting analysis…', X + 585, Y + 19, '600 13px sans-serif', '#fff', 'center'); }
+  } else if (mode === 'diag') {
+    // Diagnostic view: decremental PEEP trial, OD/CL images and crossing point (A–H = 20 → 6 cmH2O)
+    sg.fillStyle = '#000'; sg.fillRect(0, 0, 1024, 640); keysMain(true, -1, ['Conduct analysis', 'PEEP trial analysis', 'RVD', 'Main view']);
+    const PE = [20, 18, 16, 14, 12, 10, 8, 6], XL = i => 196 + i * 92, X5 = i => 196 + i * 150, tag = (l, x, y) => { rr(x - 15, y, 30, 15, 2, '#aebfee'); txt(l, x, y + 12, '700 11px sans-serif', '#10204a', 'center'); };
+    txt('Global', 150, 66, '700 11px sans-serif', '#dfe7ee');
+    sg.fillStyle = '#0c1014'; sg.fillRect(150, 72, 724, 120); sg.strokeStyle = '#222c36'; sg.strokeRect(150, 72, 724, 120);
+    for (let i = 0; i < 8; i++) { sg.fillStyle = 'rgba(120,140,200,.30)'; sg.fillRect(XL(i) - 14, 90, 28, 100); }
+    sg.beginPath(); for (let i = 0; i <= 720; i += 1.5) { const u = i / 720, env = u < 0.5 ? 10 + u * 70 : 46 - (u - 0.5) * 26, base = u < 0.5 ? 150 - u * 90 : 105 + (u - 0.5) * 70, yv = base + Math.sin(i * 0.9) * env * 0.5; i ? sg.lineTo(152 + i, yv) : sg.moveTo(152 + i, yv); } sg.strokeStyle = '#eef3f6'; sg.lineWidth = 1; sg.stroke();
+    for (let i = 0; i < 8; i++) tag(String.fromCharCode(65 + i), XL(i), 76);
+    txt('11:30', 150, 206, '400 10px sans-serif', '#9aa'); txt('11:39', 874, 206, '400 10px sans-serif', '#9aa', 'right');
+    txt('Tidal images +', 14, 292, '400 11px sans-serif', '#7f8a92'); txt('Reg. vent. delay', 14, 306, '400 11px sans-serif', '#7f8a92');
+    for (let i = 0; i < 5; i++) { const cx = X5(i) + 8; tag(String.fromCharCode(65 + i), cx, 216);
+      sg.save(); sg.beginPath(); sg.ellipse(cx, 280, 62, 46, 0, 0, 7); sg.fillStyle = '#02030a'; sg.fill(); sg.strokeStyle = '#555'; sg.lineWidth = 3; sg.stroke(); sg.clip();
+      let g = sg.createRadialGradient(cx - 22, 280, 4, cx - 22, 280, 52); g.addColorStop(0, 'rgba(120,125,150,.95)'); g.addColorStop(0.55, 'rgba(40,50,150,.9)'); g.addColorStop(1, 'rgba(5,10,60,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(cx - 22, 280, 40, 44, 0, 0, 7); sg.fill();
+      g = sg.createRadialGradient(cx + 36, 270, 2, cx + 36, 270, 20); g.addColorStop(0, `rgba(230,200,40,${0.9 - i * 0.14})`); g.addColorStop(1, 'rgba(230,200,40,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(cx + 36, 272, 14, 24, 0, 0, 7); sg.fill(); sg.restore();
+      txt('PEEP ' + PE[i], cx, 342, '600 11px sans-serif', '#aab6c2', 'center'); }
+    // red frame: compliance loss
+    sg.strokeStyle = '#8f1d1d'; sg.lineWidth = 3; sg.strokeRect(14, 356, 860, 274);
+    txt('Compliance loss', 22, 440, '600 11px sans-serif', '#dfe7ee'); txt('C loss HP [%]', 22, 378, '600 10px sans-serif', '#e9a23a'); txt('C loss LP [%]', 22, 490, '600 10px sans-serif', '#dfe7ee');
+    const bar = sg.createLinearGradient(0, 372, 0, 496); bar.addColorStop(0, '#ffb43a'); bar.addColorStop(0.5, '#2a2a2a'); bar.addColorStop(1, '#ffffff'); sg.fillStyle = bar; sg.fillRect(134, 372, 7, 124);
+    const HPv = [24, 21, 17, 14, 10, 5, 4, 3], LPv = [0, 1, 5, 10, 17, 25, 33, 39], od = [1, 0.88, 0.7, 0.55, 0.42], cl = [0, 0.04, 0.25, 0.55, 0.9];
+    for (let i = 0; i < 5; i++) { const cx = X5(i) + 8, cy = 432;
+      sg.save(); sg.beginPath(); sg.ellipse(cx, cy, 62, 46, 0, 0, 7); sg.fillStyle = '#0b0b0b'; sg.fill(); sg.strokeStyle = '#555'; sg.lineWidth = 3; sg.stroke(); sg.clip();
+      sg.fillStyle = '#242424'; sg.beginPath(); sg.ellipse(cx - 24, cy, 38, 42, 0, 0, 7); sg.fill(); sg.beginPath(); sg.ellipse(cx + 28, cy, 28, 38, 0, 0, 7); sg.fill();
+      let g = sg.createRadialGradient(cx - 28, cy - 22, 2, cx - 28, cy - 22, 44); g.addColorStop(0, `rgba(255,170,30,${od[i]})`); g.addColorStop(0.7, `rgba(235,140,20,${od[i] * 0.85})`); g.addColorStop(1, 'rgba(230,130,20,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(cx - 28, cy - 18, 38, 30, 0, 0, 7); sg.fill();
+      g = sg.createRadialGradient(cx + 32, cy + 6, 2, cx + 32, cy + 6, 30); g.addColorStop(0, `rgba(255,255,255,${cl[i]})`); g.addColorStop(1, 'rgba(255,255,255,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(cx + 32, cy + 6, 22, 32, 0, 0, 7); sg.fill();
+      g = sg.createRadialGradient(cx - 26, cy + 24, 2, cx - 26, cy + 24, 30); g.addColorStop(0, `rgba(255,255,255,${cl[i] * 0.55})`); g.addColorStop(1, 'rgba(255,255,255,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(cx - 26, cy + 26, 28, 18, 0, 0, 7); sg.fill(); sg.restore();
+      txt(String(HPv[i]), cx + 70, cy - 36, '400 11px sans-serif', '#e9eef2'); txt(String(LPv[i]), cx + 70, cy + 52, '400 11px sans-serif', '#e9eef2'); }
+    for (let i = 0; i < 8; i++) tag(String.fromCharCode(65 + i), XL(i), 500);
+    const gy0 = 520, gy1 = 618, ys = v => gy1 - v / 50 * (gy1 - gy0 - 6); sg.strokeStyle = '#3a4650'; sg.lineWidth = 1; sg.strokeRect(150, gy0, 724, gy1 - gy0);
+    txt('RVD SD', 140, 548, '700 11px sans-serif', '#e6d84a', 'right'); txt('C loss HP [%]', 140, 566, '600 11px sans-serif', '#e9a23a', 'right'); txt('C loss LP [%]', 140, 584, '600 11px sans-serif', '#e9eef2', 'right'); txt('50', 146, gy0 + 8, '400 10px sans-serif', '#9aa', 'right'); txt('0', 146, gy1, '400 10px sans-serif', '#9aa', 'right');
+    const RV = [7, 7, 6.5, 5, 5, 5, 3, 0], ln = (arr, col, lw) => { sg.beginPath(); arr.forEach((v, i) => i ? sg.lineTo(XL(i), ys(v)) : sg.moveTo(XL(i), ys(v))); sg.strokeStyle = col; sg.lineWidth = lw; sg.stroke(); };
+    ln(RV, '#e6d84a', 1.5); ln(HPv, '#e9922a', 1.5); ln(LPv, '#f4f6f8', 1.5);
+    const lab = (v, i, dy) => { const s = String(v); sg.fillStyle = '#000'; sg.fillRect(XL(i) - 8, ys(v) + dy - 9, 16, 12); txt(s, XL(i), ys(v) + dy, '400 9px sans-serif', '#f2f2f2', 'center'); };
+    HPv.forEach((v, i) => lab(v, i, -4)); LPv.forEach((v, i) => lab(v, i, i < 3 ? 12 : -4));
+    const cxm = XL(3) + (4 / 11) * 92, pulse = 0.5 + 0.5 * Math.sin(t * 3); sg.fillStyle = `rgba(232,214,150,${0.75 + 0.25 * pulse})`; const ay = ys(12) - 30 - 4 * pulse; sg.beginPath(); sg.moveTo(cxm - 9, ay - 20); sg.lineTo(cxm + 9, ay - 20); sg.lineTo(cxm + 9, ay); sg.lineTo(cxm + 18, ay); sg.lineTo(cxm, ay + 22); sg.lineTo(cxm - 18, ay); sg.lineTo(cxm - 9, ay); sg.closePath(); sg.fill();
+    txt('交錯點 = 最少 OD + 最少 CL', cxm + 26, ay - 6, '700 15px sans-serif', '#ffd666');
+  } else if (mode === 'eeli') {
+    // ΔEELI view: change in end-expiratory lung impedance per ROI vs a Ref/C cursor pair
+    sg.fillStyle = '#000'; sg.fillRect(0, 0, 1024, 640); keysMain(true, -1, ['Conduct analysis', 'PEEP trial analysis', 'RVD', 'Main view']);
+    txt('ΔEELI: C minus Ref', 20, 76, '600 11px sans-serif', '#dfe7ee');
+    const ex = 110, ey = 190; sg.save(); sg.beginPath(); sg.ellipse(ex, ey, 92, 66, 0, 0, 7); sg.fillStyle = '#04050a'; sg.fill(); sg.strokeStyle = '#6a6a6a'; sg.lineWidth = 5; sg.stroke(); sg.clip();
+    let g = sg.createRadialGradient(ex - 36, ey - 8, 3, ex - 36, ey - 8, 56); g.addColorStop(0, 'rgba(255,225,150,1)'); g.addColorStop(0.35, 'rgba(255,150,30,.95)'); g.addColorStop(1, 'rgba(160,70,10,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(ex - 36, ey - 8, 54, 56, 0, 0, 7); sg.fill();
+    g = sg.createRadialGradient(ex + 44, ey, 3, ex + 44, ey, 38); g.addColorStop(0, 'rgba(255,170,50,.55)'); g.addColorStop(1, 'rgba(160,70,10,0)'); sg.fillStyle = g; sg.beginPath(); sg.ellipse(ex + 44, ey, 38, 44, 0, 0, 7); sg.fill(); sg.restore();
+    const cb = sg.createLinearGradient(0, 110, 0, 270); cb.addColorStop(0, '#9fe8ff'); cb.addColorStop(0.5, '#000'); cb.addColorStop(1, '#ffb43a'); sg.fillStyle = cb; sg.fillRect(8, 110, 8, 160);
+    const rows = [['Global', '-0.35', 'TV global'], ['ROI 1', '-0.11', ''], ['ROI 2', '-0.04', ''], ['ROI 3', '-0.16', ''], ['ROI 4', '-0.03', '']], tx = 262, tw = 470, rh = 92;
+    rows.forEach(([l, v], r) => { const y = 60 + r * (rh + 2); txt(l, tx, y + 10, '400 10px sans-serif', '#aab6c2'); sg.strokeStyle = '#222c36'; sg.lineWidth = 1; sg.strokeRect(tx, y + 14, tw, rh - 16);
+      sg.beginPath(); for (let i = 0; i <= tw; i += 2) { const u = i / tw, drift = (r === 0 ? 0.55 : 0.25) * Math.max(0, u - 0.35) / 0.65, yy = y + 14 + (rh - 16) * (0.35 + drift) + Math.sin(i * 0.8) * (r === 0 ? 7 : 4) * (1 - 0.3 * u); i ? sg.lineTo(tx + i, yy) : sg.moveTo(tx + i, yy); } sg.strokeStyle = '#e8eef2'; sg.lineWidth = 1; sg.stroke();
+      const cur = (x, col) => { sg.strokeStyle = col; sg.beginPath(); sg.moveTo(x, y + 14); sg.lineTo(x, y + rh - 2); sg.stroke(); }; cur(tx + 100, '#6aa7ff'); cur(tx + 330 + 6 * Math.sin(t * 1.5), '#6aa7ff');
+      rr(748, y + 6, 126, rh - 8, 3, '#000'); sg.strokeStyle = '#2c3a46'; sg.strokeRect(748, y + 6, 126, rh - 8); txt('ΔEELI ' + l.toLowerCase(), 754, y + 20, '400 9px sans-serif', '#aab6c2'); txt(v, 868, y + 68, '500 44px sans-serif', '#f6f8fa', 'right'); });
+    tag2('Ref', tx + 100, 544); tag2('C', tx + 330, 544);
+    function tag2(l, x, y) { rr(x - 14, y, 28, 14, 2, '#aebfee'); txt(l, x, y + 11, '700 10px sans-serif', '#10204a', 'center'); }
+    const tbl = [['', 'Ref', 'C'], ['TV global [%]', '100', '100'], ['TV ROI 1 [%]', '31', '34'], ['TV ROI 2 [%]', '11', '10'], ['TV ROI 3 [%]', '48', '47'], ['TV ROI 4 [%]', '10', '9']];
+    tbl.forEach((r, i) => { const y = 316 + i * 15; txt(r[0], 26, y, '400 10px sans-serif', '#c9d3da'); txt(r[1], 150, y, '400 10px sans-serif', i ? '#e8eef2' : '#6aa7ff', 'right'); txt(r[2], 206, y, '400 10px sans-serif', i ? '#e8eef2' : '#6aa7ff', 'right'); });
+    txt('Time', 26, 420, '400 10px sans-serif', '#c9d3da'); txt('11:35:18', 150, 420, '400 10px sans-serif', '#e8eef2', 'right'); txt('11:35:43', 206, 420, '400 10px sans-serif', '#e8eef2', 'right');
+    txt('ΔEELI 負值越大＝吐氣末肺容積減少越多', 262, 586, '700 15px sans-serif', '#ffd666'); txt('Ref = 起始參考點，C = 比較點（拖曳游標）', 262, 610, '500 13px sans-serif', '#9fb2bb');
+  } else {
+    // Main view, laid out like the Dräger PulmoVista 500 main screen
+    sg.fillStyle = '#000'; sg.fillRect(0, 0, 1024, 640); mainHeader(t); keysMain(false, mode === 'enhance' ? 1 : -1);
+    const boxImg = (x, y, w, h, tt, c, rois) => { sg.strokeStyle = '#d0d0d0'; sg.lineWidth = 1; sg.strokeRect(x, y, w, h); thorax(x + w / 2, y + h / 2, w * 0.455, h * 0.44, tt, c);
+      if (rois) { sg.strokeStyle = 'rgba(200,200,200,.6)'; for (let i = 1; i < 4; i++) { const yy = y + i * h / 4; sg.beginPath(); sg.moveTo(x, yy); sg.lineTo(x + w, yy); sg.stroke(); } for (let i = 0; i < 4; i++) txt(String(i + 1), x + w / 2, y + (i + 0.5) * h / 4 + 4, '400 9px sans-serif', '#d8d8d8', 'center'); } };
+    const cbar = (x, y, h) => { const g = sg.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#2a2aff'); g.addColorStop(0.9, '#000'); sg.fillStyle = g; sg.fillRect(x, y, 9, h - 12); sg.fillStyle = '#a0238e'; sg.fillRect(x, y + h - 12, 9, 12); txt('0-', x - 2, y + h - 18, '400 9px sans-serif', '#ccc', 'right'); };
+    txt('Dynamic image', 40, 74, '600 10px sans-serif', '#e8e8e8'); cbar(22, 82, 168); boxImg(40, 82, 236, 168, t, mode === 'enhance' ? 1.35 : 1, false);
+    txt('Minute image', 40, 272, '600 10px sans-serif', '#e8e8e8'); cbar(22, 280, 168); boxImg(40, 280, 236, 168, 1.2, mode === 'enhance' ? 1.35 : 1, true);
+    const bt = (x, y, w, l, hot) => { rr(x, y, w, 30, 4, hot ? '#ffd666' : '#a7cdbd'); txt(l, x + w / 2, y + 13, '500 10px sans-serif', hot ? '#1b1400' : '#16352c', 'center'); };
+    bt(118, 456, 70, 'Enhance', mode === 'enhance'); txt('contrast', 153, 480, '500 10px sans-serif', mode === 'enhance' ? '#1b1400' : '#16352c', 'center'); bt(196, 456, 66, 'Set ROI...', false);
+    const pk = (x, y, w, hh, ph, amp) => { const pts = []; for (let i = 0; i <= w; i += 2) { const u = (((t * 0.6 - (w - i) / 36 + ph) % 1) + 1) % 1, v = (0.5 - 0.5 * Math.cos(u * Math.PI * 2)) ** 1.7; pts.push([x + i, y + hh - 3 - v * (hh - 10) * amp]); }
+      sg.beginPath(); sg.moveTo(x, y + hh - 3); pts.forEach(p => sg.lineTo(p[0], p[1])); sg.lineTo(x + w, y + hh - 3); sg.closePath(); sg.fillStyle = '#a9bef0'; sg.fill(); sg.strokeStyle = '#cfe0ff'; sg.lineWidth = 1; sg.beginPath(); pts.forEach((p, i) => i ? sg.lineTo(p[0], p[1]) : sg.moveTo(p[0], p[1])); sg.stroke(); };
+    const rowsY = [60, 192, 292, 392, 492], rowsH = [128, 96, 96, 96, 96], amps = [0.95, 0.42, 0.9, 0.42, 0.12], names = ['Global', 'ROI 1', 'ROI 2', 'ROI 3', 'ROI 4'];
+    names.forEach((n, r) => { txt(n, 304, rowsY[r] + 12, '700 10px sans-serif', '#e8e8e8'); sg.strokeStyle = '#8a8a8a'; sg.lineWidth = 1; sg.beginPath(); sg.moveTo(318, rowsY[r] + 14); sg.lineTo(318, rowsY[r] + rowsH[r]); sg.stroke(); pk(320, rowsY[r] + 14, 440, rowsH[r] - 14, r * 0.07, amps[r]); txt('0-', 316, rowsY[r] + rowsH[r] - 2, '400 9px sans-serif', '#bbb', 'right'); });
+    rr(724, 62, 36, 22, 3, '#a7cdbd'); txt('Ref', 742, 77, '500 10px sans-serif', '#16352c', 'center');
+    ['0', '10', '20', '30s'].forEach((l, i) => txt(l, 320 + i * 147, 626, '400 9px sans-serif', '#ddd', i ? 'center' : 'left'));
+    const nums = [['Tidal rate', '/min', '26'], ['MTV global', '%', '100'], ['MTV ROI 1', '%', '21'], ['MTV ROI 2', '%', '53'], ['MTV ROI 3', '%', '21'], ['MTV ROI 4', '%', '5']];
+    nums.forEach(([l, u, v], i) => { const y = 56 + i * 97; sg.strokeStyle = '#6a6a6a'; sg.lineWidth = 1; sg.strokeRect(774, y, 108, 97); txt(l, 780, y + 14, '700 10px sans-serif', '#eee'); txt(u, 836, y + 14, '400 10px sans-serif', '#bbb'); txt(v, 828, y + 78, '400 52px sans-serif', '#b9ceff', 'center'); });
+    if (low && mode === 'enhance') { rr(40, 560, 236, 62, 8, 'rgba(139,70,214,.92)'); txt('兩側紫色負電位', 158, 586, '700 19px sans-serif', '#fff', 'center'); txt('＝ 橫膈動作，綁帶太低', 158, 610, '700 15px sans-serif', '#f0e0ff', 'center'); }
+  }
+  screenTex.needsUpdate = true;
+}
+
+// ---------------- steps ----------------
+const D = { y: '#ffd666', b: '#5fb4ff', r: '#ff6b6b', g: '#4cd97b', p: '#c58cff', t: '#3cc6cf', gy: '#9aa5ad', w: '#ffffff' };
+const STEPS = [
+  { k: 'STEP 01 · 開機', t: '開機，Trunk cable 插進機身', b: [['g', '按螢幕左下角的綠色電源鍵開機'], ['y', 'Trunk cable 分叉的綠（R）、紅（L）插頭，依顏色對位插進機身側面的 R / L 插孔'], ['t', '接著做 Device Check 校正；校正完成後才連接電極綁帶']], cam: [1.2, 1.2, 0.7], tg: [-0.5, 0.82, -0.05], mode: 'boot', labs: ['pwr', 'tconn', 'tport'], calib: true },
+  { k: 'STEP 01 · 校正', t: 'Device Check', b: [['y', '螢幕選「Device check」'], ['b', '按 Start，再按右下的飛梭旋鈕確認'], ['g', '等待自動測試（顯示 Performing device check…），綠燈＝校正完成'], ['r', '失敗時依畫面訊息檢查插頭；問題持續就停止使用，聯絡儀器組']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'device', labs: ['knob', 'pwr'], calib: true },
+  { k: 'STEP 01', t: 'Trunk cable 與 Patient cable', b: [['t', '停留在 Standby 畫面'], ['y', '字母對字母：L 對 L Trunk cable、R 對 R Trunk cable']], cam: [0.3, 0.95, 1.25], tg: [-0.12, 0.55, 0.12], mode: 'standby', labs: ['tport', 'portL', 'portR'] },
+  { k: '故障判斷', t: 'Electrode belt not detected', b: [['y', '綁到病人身上之前，先接好 Trunk / Patient cable、扣上扣環 C，再確認能不能按 Start'], ['r', '若無法按下 Start，且畫面顯示「Electrode belt not detected」'], ['t', '仍然無法排除：視為儀器故障，請告知儀器組請修']], cam: [0.55, 1.3, 2.0], tg: [-0.1, 1.0, 0.1], mode: 'fault', pre: true, labs: ['pwr'] },
+  { k: 'STEP 02–04', t: '綁帶在第 4–6 肋間', b: [['t', '約腋下 5 cm、兩乳頭位置'], ['y', '胸圍＝左腋窩到右腋窩 × 2'], ['b', '介於兩個尺寸之間，一律選較大的尺寸']], cam: [0.78, 1.32, 1.7], tg: [0.7, 1.22, 0.1], sign: true, mode: 'standby', labs: ['ics'], guide: true },
+  { k: 'STEP 03–04', t: '導極方向', b: [['y', '1-2-3 導極在病人左胸'], ['b', '中線凸起（8、9 之間）對準脊椎'], ['t', '第 1、16 導極對稱於胸骨']], cam: [1.25, 1.33, 0.3], tg: [0.5, 1.29, 0.1], mode: 'standby', labs: ['e1', 'e3', 'mid', 'e16'], orbit: true },
+  { k: 'STEP 04', t: '扣環 C 在胸骨柄', b: [['y', '扣環 C 放在胸骨柄處（前側）'], ['r', '2026/06/26 起，仰臥、俯臥都一樣']], cam: [0.6, 1.36, 0.8], tg: [0.5, 1.29, 0.12], mode: 'standby', labs: ['buckle'] },
+  { k: 'STEP 03', t: 'Reference 電極貼腹部', b: [['t', '仰臥、趴臥（俯臥）Reference 電極都貼在腹部'], ['y', '選沒有心跳干擾的平坦部位'], ['b', '接上 reference 電極扣']], cam: [0.82, 1.14, 0.98], tg: [0.5, 1.1, 0.12], mode: 'standby', labs: ['ref'] },
+  { k: 'STEP 05', t: 'Signal check', b: [['gy', '灰色＝正常，可以進行下一步'], ['w', '白色＝不良：檢查接觸、補塗 Jelly'], ['r', '紅色＝極度不良：重新塗 Jelly']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'signal', labs: [] },
+  { k: 'STEP 07', t: 'Main view 怎麼看', b: [['b', '上：Dynamic image（即時）；下：Minute image（1 分鐘平均）'], ['y', '白→藍＝通氣量大；黑＝幾乎沒有通氣'], ['t', 'ROI 1–4 由腹側到背側；各層加總 ＝ Global 100%'], ['g', '健康肺：腹側約 8–15%、中腹約 35–40%、中背約 35–40%、背側約 8–15%']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'main', labs: [] },
+  { k: 'STEP 06', t: 'Enhance contrast 看綁帶高度', b: [['b', '主畫面按「Enhance contrast」'], ['p', '兩側反覆出現紫色負電位（橫膈動作）＝綁帶太低'], ['t', '往上調回第 4–6 肋間再看一次'], ['y', '負電位也可能是心臟／縱膈、肋膜積水、氣胸、pendelluft、綁帶移動']], cam: [-0.2, 1.52, 0.98], tg: [-0.72, 1.42, 0.0], mode: 'enhance', labs: ['beltL'], toggle: true },
+  { k: 'STEP 08 · 滴定', t: 'EIT guide-PEEP titration', b: [['b', 'Step 1 遞增（復張）：PCV，PC 15、RR 10、Ti 3.0 s、FiO₂ 100%；原 PEEP 起，每次 +2 維持 1 分鐘，到 PEEP 20（PIP 35）'], ['y', 'Step 2 遞減（滴定）：PCV，PC 15、RR 20、Ti 1.0 s、FiO₂ 100%；PEEP 20 起，每次 −2 維持 30 秒，到 6'], ['t', 'Step 3 再復張：PCV，PC 15、RR 10、Ti 3.0 s；PEEP 10 → 15 → 20，各 1 分鐘'], ['r', '停止：SpO₂ < 85% ≥ 1 分鐘、MAP < 65 mmHg、HR 變化 > 20%；並回復 Recruitment 前設定'], ['p', '過程嚴禁拍痰、抽痰、咳嗽、翻身、蒸氣吸藥、自主呼吸、管路脫落']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'main', labs: [] },
+  { k: 'STEP 08 · 分析', t: 'Conduct analysis：框選 A–H', b: [['b', '滴定結束後，在主畫面按「Conduct analysis」'], ['y', '在 Global 曲線上框選遞減 PEEP 的各階（A–H）'], ['t', '選「PEEP trial」，等待「Conducting analysis…」'], ['g', '完成後從 Views 選 Diagnostics（OD/CL）或 ΔEELI trend']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'analysis', labs: [] },
+  { k: 'STEP 09', t: 'Diagnostic View 判讀', b: [['b', 'A–H 依序是遞減 PEEP（例：20 → 6，每階 2）；上排為每階的潮氣影像'], ['y', 'C loss HP（橘）：較高 PEEP 局部順應性下降 → 過度擴張 OD'], ['p', 'C loss LP（白）：較低 PEEP 局部順應性下降 → 塌陷 CL'], ['t', '兩條線的交錯點＝最少 OD 與最少 CL 的壓力值（less VILI）＝個人化最佳 PEEP']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'diag', labs: [] },
+  { k: 'STEP 10', t: 'ΔEELI 看肺容積是否穩定', b: [['b', 'ΔEELI＝吐氣末肺電阻抗變化，可反映吐氣末肺容積變化（R² = 0.95）'], ['y', 'Incremental：EELI 突然增加 → PEEP = LIP；Decremental：突然下降 → PEEP = UIP'], ['t', 'Ref / C 兩個游標比較，找到維持穩定的 PEEP 區間'], ['r', '僅為相對值：姿勢、綁帶位置、自主呼吸都會干擾，不適合跨日比較']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'eeli', labs: [] }
+];
+const LABS = {
+  mon: () => [worldOf(mon, new THREE.Vector3(0, 0.2, 0)), 'Infinity C500 顯示器（A）', 'y'],
+  unit: () => [worldOf(cart, new THREE.Vector3(0.0, 0.7, 0.14)), 'EIT 模組（C）', ''],
+  psu: () => [worldOf(cart, new THREE.Vector3(-0.196, 0.57, 0.0)), '電源供應器 P2500（E）', ''],
+  hdl: () => [worldOf(cart, new THREE.Vector3(0.14, 1.06, 0.0)), '把手（B）', ''],
+  trol: () => [worldOf(cart, new THREE.Vector3(0.25, 0.18, 0.25)), '推車（D）', ''],
+  tport: () => [worldOf(cart, trunkPort.clone().add(new THREE.Vector3(0.02, 0.04, 0))), 'Trunk cable 接口', ''],
+  tconn: () => [worldOf(cart, testConn.clone().add(new THREE.Vector3(0.01, 0.0, 0))), '機身 R / L 插孔', ''],
+  junc: () => [splitP.clone().add(new THREE.Vector3(0, 0.03, 0)), 'Trunk cable 分叉', ''],
+  beltL: () => [worldOf(torso, ellP(beltH, 0.6, 0.02).add(new THREE.Vector3(0, 0.035, 0))), low ? '綁帶太低' : '電極綁帶（F）', low ? 'p' : 'y'],
+  knob: () => [worldOf(mon, new THREE.Vector3(0.19, -0.152, 0.06)), '飛梭旋鈕', 'y'],
+  pwr: () => [worldOf(mon, new THREE.Vector3(-0.205, -0.165, 0.045)), '電源指示燈', 'g'],
+  portL: () => [boxL.position.clone().add(new THREE.Vector3(0, 0.03, 0)), 'L 接頭盒 ← 紅插頭', 'r'],
+  portR: () => [boxR.position.clone().add(new THREE.Vector3(0, 0.08, 0)), 'R 接頭盒 ← 綠插頭', 'g'],
+  ics: () => [worldOf(torso, ellP(0.43, -0.9, 0.01)), '第 4–6 肋間', ''],
+  e1: () => [worldOf(torso, ELEC[0].pos.clone().add(new THREE.Vector3(0, 0.04, 0))), '1', 'y'],
+  e3: () => [worldOf(torso, ELEC[2].pos.clone().add(new THREE.Vector3(0, 0.04, 0))), '3（病人左側）', 'y'],
+  e8: () => [worldOf(torso, ELEC[7].pos.clone().add(new THREE.Vector3(0, 0.04, 0))), '8・9 脊椎', ''],
+  mid: () => [worldOf(torso, midP.clone().add(new THREE.Vector3(0, 0.04, 0))), '中線凸起・對準脊椎', 'y'],
+  zig: () => [worldOf(torso, ellP(beltH, 0.75, 0.03).add(new THREE.Vector3(0, -0.035, 0))), '波浪形導線', ''],
+  e16: () => [worldOf(torso, ELEC[15].pos.clone().add(new THREE.Vector3(0, 0.04, 0))), '16', ''],
+  buckle: () => [worldOf(torso, buckleP.clone().add(new THREE.Vector3(0, 0.035, 0))), 'C 扣頭・胸骨柄', 'y'],
+  ref: () => [worldOf(torso, ref.position.clone().add(new THREE.Vector3(0, 0.025, 0))), 'Reference 電極', '']
+};
+let step = 0, anim = null, orbitT = 0;
+const labsEl = $('labs');
+function setLabs() { labsEl.innerHTML = STEPS[step].labs.map(k => `<div class="lab" data-k="${k}"></div>`).join(''); }
+function render() {
+  const s = STEPS[step];
+  $('card').innerHTML = `<div class="kick">${s.k}　·　${step + 1} / ${STEPS.length}</div><h2>${s.t}</h2><ul>${s.b.map(([c, x]) => `<li><i style="background:${D[c]}"></i><span>${x}</span></li>`).join('')}</ul>${s.toggle ? `<button class="toggle ${low ? 'on' : ''}" id="tg">${low ? '已示範綁帶太低：點此調回正確位置' : '示範：綁帶太低'}</button>` : ''}`;
+  { const h = $('card').querySelector('h2'); h.style.fontSize = ''; let fs = parseFloat(getComputedStyle(h).fontSize); const cw = $('card').clientWidth - parseFloat(getComputedStyle($('card')).paddingLeft) * 2; while (h.scrollWidth > cw && fs > 16) { fs -= 1; h.style.fontSize = fs + 'px'; } if (h.scrollWidth > cw) h.style.whiteSpace = 'normal'; }
+  $('dots').innerHTML = STEPS.map((x, i) => `<button class="${i === step ? 'on' : ''}" data-i="${i}" aria-label="第 ${i + 1} 步">${i + 1}</button>`).join('');
+  $('prev').disabled = step === 0; $('next').textContent = step === STEPS.length - 1 ? '從頭開始' : '下一步 →';
+  { const pr = !!s.pre; if (pr !== prePh) { prePh = pr; torso.children.forEach(c => { if (c !== belt) c.visible = !pr; });
+      if (pr) { torso.position.set(0.28, -0.02, 0.5); torso.rotation.set(0.35, -0.6, 0); } else { torso.position.set(0.5, 0, 0.12); torso.rotation.set(0, -0.18, 0); }
+      cablePts(); if (cableRef) cableRef.visible = !pr; } }
+  sizeSign.visible = !!s.sign;
+  { const c = !!s.calib; if (c !== calib) { calib = c; torso.visible = !c; boxR.visible = !c; boxL.visible = !c; cablePts(); } }
+  mode = s.mode; if (!s.toggle && low) { low = false; beltTarget = BH; }
+  guide.material.opacity = 0; setLabs();
+  const from = { p: camera.position.clone(), t: controls.target.clone() };
+  const tp = new THREE.Vector3(...s.cam), tt = new THREE.Vector3(...s.tg);
+  if (innerWidth < 640) { tp.sub(tt).multiplyScalar(1.25).add(tt); tt.y -= 0.06 * tp.distanceTo(tt); tp.y -= 0.03; }
+  anim = { from, to: { p: tp, t: tt }, s: performance.now(), d: matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1300 };
+  orbitT = 0;
+}
+const goStep = i => { step = (i + STEPS.length) % STEPS.length; render(); };
+$('prev').onclick = () => goStep(step - 1); $('next').onclick = () => goStep(step + 1);
+$('dots').onclick = e => { const b = e.target.closest('[data-i]'); if (b) goStep(+b.dataset.i); };
+$('card').onclick = e => { if (e.target.id === 'tg') { low = !low; beltTarget = low ? BH - 0.13 : BH; render(); } };
+addEventListener('keydown', e => { if (e.key === 'ArrowRight') goStep(step + 1); if (e.key === 'ArrowLeft') goStep(step - 1); });
+controls.addEventListener('start', () => { anim = null; orbitT = -1; });
+
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 640 ? 48 : 36;
+  // landscape: keep the subject out from under the caption card by zooming out a little and shifting the view into the free area
+  if (w >= 641) { const cw = $('card').offsetWidth + Math.max(16, w * 0.03), k = 1 / Math.min(1.7, 1 + cw / w * 1.0), s = cw * 0.42, W = w * k, H = h * k; camera.setViewOffset(W, H, (W - w) / 2 - s, (H - h) / 2, w, h); } else camera.clearViewOffset();
+  camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const ease = x => x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
+const v = new THREE.Vector3();
+function loop(now) {
+  if (anim) { const k = Math.min(1, (now - anim.s) / anim.d), e = ease(k); camera.position.lerpVectors(anim.from.p, anim.to.p, e); controls.target.lerpVectors(anim.from.t, anim.to.t, e); if (k >= 1) { anim = null; if (STEPS[step].orbit) orbitT = 0.0001; } }
+  else if (STEPS[step].orbit && orbitT >= 0 && orbitT < 1) { // walk around the torso to show the back electrodes
+    orbitT = Math.min(1, orbitT + 0.0035); const c = controls.target, a0 = Math.atan2(STEPS[step].cam[0] - c.x, STEPS[step].cam[2] - c.z), a = a0 + Math.sin(orbitT * Math.PI) * 2.0, r = Math.hypot(STEPS[step].cam[0] - c.x, STEPS[step].cam[2] - c.z);
+    camera.position.set(c.x + Math.sin(a) * r, STEPS[step].cam[1], c.z + Math.cos(a) * r); }
+  if (Math.abs(beltH - beltTarget) > 0.0005) { beltH += (beltTarget - beltH) * 0.08; buildBelt(beltH); shadowAll(belt); }
+  const want = STEPS[step].guide ? 0.28 + 0.12 * Math.sin(now / 400) : 0; guide.material.opacity += (want - guide.material.opacity) * 0.1;
+  pwr.material.emissiveIntensity = 1.1 + 0.4 * Math.sin(now / 300);
+  controls.update(); draw(now); renderer.render(scene, camera);
+  for (const el of labsEl.children) { const f = LABS[el.dataset.k]; if (!f) continue; const [p, label, cls] = f(); v.copy(p).project(camera);
+    const vis = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; el.style.opacity = vis ? 1 : 0;
+    el.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; el.style.top = ((1 - v.y) / 2 * innerHeight) + 'px'; el.textContent = label; el.className = 'lab ' + cls; }
+  requestAnimationFrame(loop);
+}
+camera.position.set(1.4, 1.9, 3.4); controls.target.set(-0.05, 1.1, 0);
+render(); resize(); $('load').remove(); requestAnimationFrame(loop);
+}
+</script>
+<script>setTimeout(()=>{const l=document.getElementById('load');if(l)l.innerHTML='3D 模型載入失敗，請重新整理頁面。';},12000)</script>
+</body>
+</html>
