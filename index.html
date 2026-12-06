@@ -24,7 +24,9 @@ body{background:radial-gradient(120% 90% at 50% 35%,#16304d 0%,#0a1626 55%,#050b
 .top .hint{margin-left:auto;font-size:13px;color:var(--mute);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:4px 12px}
 .card{position:fixed;left:max(16px,3vw);bottom:92px;width:min(440px,calc(100vw - 32px));background:var(--card);border:1.5px solid rgba(255,214,102,.75);border-radius:18px;padding:16px 18px;backdrop-filter:blur(8px);box-shadow:0 18px 40px rgba(0,0,0,.35)}
 .cv{display:none;position:absolute;right:10px;top:8px;background:rgba(255,255,255,.1);border:0;color:#ffd666;font:800 13px inherit;padding:5px 10px;border-radius:999px}
-.card{position:fixed}
+.card{position:fixed;transition:opacity .25s}
+.card.dim{opacity:.12;pointer-events:none}
+#rv{position:fixed;right:max(12px,3vw);top:58px;z-index:5;background:rgba(255,255,255,.1);border:1px solid var(--line);color:#ffd666;font:800 13px inherit;padding:6px 12px;border-radius:999px;backdrop-filter:blur(6px)}
 .press{margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(255,214,102,.14);color:#ffd666;font-weight:800;font-size:15px}
 .kick{font-size:13px;font-weight:900;color:#ffd666;letter-spacing:.04em}
 .card h2{white-space:nowrap;margin:2px 0 10px;font-size:clamp(24px,3vw,32px);line-height:1.15;font-weight:900;letter-spacing:-.02em}
@@ -57,7 +59,8 @@ button:focus-visible{outline:3px solid #ffd666;outline-offset:2px}
 <body>
 <canvas id="c" aria-label="EIT 監視器與電極綁帶 3D 模型"></canvas>
 <div class="load" id="load">載入 3D 模型中…</div>
-<header class="top"><h1>EIT操作</h1><span class="hint">拖曳旋轉・滾輪或雙指縮放</span></header>
+<header class="top"><h1>EIT操作</h1><span class="hint">單指旋轉・雙指縮放並平移（電腦：滾輪縮放、右鍵拖曳平移）</span></header>
+<button id="rv" type="button">⟲ 重設視角</button>
 <section class="card" id="card" aria-live="polite"></section>
 <nav class="nav">
   <button class="nb prev" id="prev">← 上一步</button>
@@ -87,7 +90,7 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 50);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true; controls.minDistance = 0.45; controls.maxDistance = 4.2;
-controls.maxPolarAngle = Math.PI * 0.52; controls.enablePan = false; controls.zoomToCursor = true;
+controls.maxPolarAngle = Math.PI * 0.52; controls.enablePan = true; controls.screenSpacePanning = true; controls.panSpeed = 1.3; controls.zoomToCursor = true;
 
 // lights
 const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.6, 3.2, 2.4); key.castShadow = true;
@@ -175,8 +178,18 @@ brand.position.set(0, 0.163, 0.0305); mon.add(brand);
 const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.02, 48), metal); knob.rotation.x = Math.PI / 2; knob.position.set(0.19, -0.178, 0.045); mon.add(knob);
 const knobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.021, 0.005, 48), new THREE.MeshPhysicalMaterial({ color: 0xe6eaed, roughness: 0.3, clearcoat: 0.8 })); knobCap.rotation.x = Math.PI / 2; knobCap.position.set(0.19, -0.178, 0.056); mon.add(knobCap);
 const ykey = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.02, 0.008, 2, 0.004), new THREE.MeshPhysicalMaterial({ color: 0xf2c230, roughness: 0.35, clearcoat: 0.6 })); ykey.position.set(0.228, -0.172, 0.04); mon.add(ykey);
-const pwr = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.005, 24), new THREE.MeshStandardMaterial({ color: 0x2bd36b, emissive: 0x18c259, emissiveIntensity: 1.4 })); pwr.rotation.x = Math.PI / 2; pwr.position.set(-0.215, -0.178, 0.039); mon.add(pwr);
-const pwr2 = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.005, 24), new THREE.MeshStandardMaterial({ color: 0xf6e7a0, emissive: 0xc9b24a, emissiveIntensity: 0.6 })); pwr2.rotation.x = Math.PI / 2; pwr2.position.set(-0.195, -0.178, 0.039); mon.add(pwr2);
+const pwr = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.005, 32), new THREE.MeshStandardMaterial({ color: 0x1f8f4f, emissive: 0x18c259, emissiveIntensity: 0.9 })); pwr.rotation.x = Math.PI / 2; pwr.position.set(-0.215, -0.178, 0.039); mon.add(pwr);
+const pwr2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.005, 16), new THREE.MeshStandardMaterial({ color: 0x57e08a, emissive: 0x2fd06a, emissiveIntensity: 1.6 })); pwr2.rotation.x = Math.PI / 2; pwr2.position.set(-0.192, -0.1765, 0.039); mon.add(pwr2);
+// power-button symbol, mains/battery LED icons and the alarm-silence bell, as seen on the bedside unit
+{ const mk = (w, h, sw, sh, fn, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex(w, h, fn), transparent: true, depthWrite: false })); m.position.set(x, y, z); mon.add(m); return m; };
+  mk(128, 128, 0.032, 0.032, g => { g.lineCap = 'round'; g.strokeStyle = '#e9f7ee'; g.lineWidth = 9; g.beginPath(); g.arc(64, 68, 30, -Math.PI * 0.32, Math.PI * 1.32 + Math.PI * 0, false); g.stroke(); g.beginPath(); g.moveTo(64, 20); g.lineTo(64, 64); g.stroke(); }, -0.215, -0.178, 0.0425);
+  mk(128, 48, 0.036, 0.0135, g => { g.strokeStyle = '#3a4a52'; g.fillStyle = '#3a4a52'; g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(14, 24); g.lineTo(26, 24); g.stroke(); g.fillRect(26, 14, 10, 20); g.beginPath(); g.moveTo(36, 18); g.lineTo(46, 18); g.moveTo(36, 30); g.lineTo(46, 30); g.stroke();
+    g.strokeRect(74, 14, 34, 20); g.fillRect(108, 20, 5, 8); g.fillRect(78, 18, 14, 12); }, -0.178, -0.1935, 0.0395);
+  mk(128, 128, 0.0185, 0.0185, g => { g.fillStyle = '#2a2a2a'; g.strokeStyle = '#2a2a2a'; g.lineCap = 'round'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(26, 88); g.quadraticCurveTo(34, 78, 36, 56); g.bezierCurveTo(38, 30, 90, 30, 92, 56); g.quadraticCurveTo(94, 78, 102, 88); g.closePath(); g.fill();
+    g.beginPath(); g.arc(64, 98, 9, 0, Math.PI); g.fill(); g.fillRect(58, 22, 12, 10);
+    g.strokeStyle = '#f2c230'; g.lineWidth = 16; g.beginPath(); g.moveTo(104, 16); g.lineTo(24, 110); g.stroke(); g.strokeStyle = '#2a2a2a'; g.lineWidth = 7; g.beginPath(); g.moveTo(104, 16); g.lineTo(24, 110); g.stroke(); }, 0.228, -0.172, 0.0445); }
 const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd666 });
 const ringP = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0028, 10, 48), ringMat); ringP.position.set(-0.215, -0.178, 0.042); ringP.visible = false; mon.add(ringP);
 const ringK = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.0032, 10, 64), ringMat); ringK.position.set(0.19, -0.178, 0.058); ringK.visible = false; mon.add(ringK);
@@ -273,8 +286,11 @@ function buildBelt(h) {
   belt.add(new THREE.Mesh(tailG, fabric));
   for (let j = 0; j < 6; j++) { const ph = -0.76 + j * 0.12; belt.add(decal(ellP(h, ph, 0.0095), ellN(ph), 0.0185, holeTex)); }
   belt.add(decal(ellP(h, -0.05, 0.0095), ellN(-0.05), 0.017, sizeTex));
-  // closure stud (gold) under the C snap
-  { const p = ellP(h, 0.0, 0.0095), n = ellN(0); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.0055, 0.0055, 0.008, 20), new THREE.MeshStandardMaterial({ color: 0xc8a24a, metalness: 1, roughness: 0.3 })); st.position.copy(p); st.lookAt(p.clone().add(n)); st.rotateX(Math.PI / 2); belt.add(st); }
+  // closure stud (gold, as on the real belt): flange + domed stud; the C snap clips on top of it
+  { const p = ellP(h, 0.0, 0.0095), n = ellN(0), gold = new THREE.MeshStandardMaterial({ color: 0xe0b84e, metalness: 0.95, roughness: 0.22, emissive: 0x4a3600, emissiveIntensity: 0.5 });
+    const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.0172, 0.0182, 0.0035, 40), gold); fl.position.copy(p); fl.lookAt(p.clone().add(n)); fl.rotateX(Math.PI / 2); belt.add(fl);
+    const q = ellP(h, 0.0, 0.0125); const st = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.012, 0.006, 32), gold); st.position.copy(q); st.lookAt(q.clone().add(n)); st.rotateX(Math.PI / 2); belt.add(st);
+    const d2 = ellP(h, 0.0, 0.0138); const dome = new THREE.Mesh(new THREE.SphereGeometry(0.0098, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), gold); dome.position.copy(d2); dome.lookAt(d2.clone().add(n)); dome.rotateX(Math.PI / 2); belt.add(dome); }
   const clipM = new THREE.MeshPhysicalMaterial({ color: 0xf1f3f4, roughness: 0.38, clearcoat: 0.5 });
   const wireM = new THREE.MeshPhysicalMaterial({ color: 0xeceff1, roughness: 0.42, clearcoat: 0.4 });
   for (let k = 1; k <= 16; k++) {
@@ -293,18 +309,18 @@ function buildBelt(h) {
     for (let k = k0; dir > 0 ? k <= k1 : k >= k1; k += dir) {
       const e = ELEC[k - 1]; const c = ellP(h + 0.014, e.phi, 0.0105); pts.push(c);
       if (k !== k1) { const e2 = ELEC[k - 1 + dir];
-        for (const [f, dy] of [[0.1, 0.018], [0.24, 0.038], [0.4, 0.05], [0.5, 0.052], [0.6, 0.05], [0.76, 0.038], [0.9, 0.018]]) { const q = ellP(h + 0.0 + dy * 0.62, e.phi + (e2.phi - e.phi) * f, 0.0115); pts.push(q); } }
+        for (const [f, dy] of [[0.1, 0.018], [0.24, 0.038], [0.4, 0.05], [0.5, 0.052], [0.6, 0.05], [0.76, 0.038], [0.9, 0.018]]) { const q = ellP(h + 0.0 + dy * 0.46, e.phi + (e2.phi - e.phi) * f, 0.0115); pts.push(q); } }
     }
     const w = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 520, 0.0034, 12), wireM); w.castShadow = true; belt.add(w);
   }
   // mid-position marker (between 8 and 9 = over the spine)
   { const ph = (ELEC[7].phi + ELEC[8].phi) / 2; const p = ellP(h, ph, 0.009), n = ellN(ph); const m = new THREE.Mesh(new RoundedBoxGeometry(0.02, 0.05, 0.009, 3, 0.004), new THREE.MeshPhysicalMaterial({ color: 0x152f5a, roughness: 0.5, clearcoat: 0.4 })); m.position.copy(p); m.lookAt(p.clone().add(n)); belt.add(m); midP = p; }
   // C snap (white disc) on the closure stud
-  { const p = ellP(h, 0.0, 0.016), n = ellN(0); const g = new THREE.Group(); g.position.copy(p); g.lookAt(p.clone().add(n));
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.008, 32).rotateX(Math.PI / 2), clipM)); const l = new THREE.Mesh(new THREE.PlaneGeometry(0.02, 0.02), new THREE.MeshBasicMaterial({ map: cTex, transparent: true })); l.position.z = 0.0042; g.add(l); belt.add(g); buckleP = p; }
+  { const p = ellP(h, 0.0, 0.0215), n = ellN(0); const g = new THREE.Group(); g.position.copy(p); g.lookAt(p.clone().add(n));
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.0092, 0.0102, 0.0075, 32).rotateX(Math.PI / 2), clipM)); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0095, 0.0015, 10, 32), new THREE.MeshPhysicalMaterial({ color: 0xb9c0c5, roughness: 0.3, metalness: 0.5 })); rim.position.z = 0.0008; g.add(rim); const l = new THREE.Mesh(new THREE.PlaneGeometry(0.0145, 0.0145), new THREE.MeshBasicMaterial({ map: cTex, transparent: true })); l.position.z = 0.0042; g.add(l); belt.add(g); buckleP = ellP(h - 0.0085, 0.0, 0.0205); }
   cablePts();
 }
-const holeTex = tex(32, 32, (g) => { g.fillStyle = '#0b1a30'; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); g.fillStyle = '#02070f'; g.beginPath(); g.arc(16, 16, 12.5, 0, 7); g.fill(); });
+const holeTex = tex(32, 32, (g) => { g.fillStyle = '#c9d6e6'; g.beginPath(); g.arc(16, 16, 15, 0, 7); g.fill(); g.fillStyle = '#d6b8a2'; g.beginPath(); g.arc(16, 16, 12.5, 0, 7); g.fill(); });
 const sizeTex = tex(64, 64, (g) => { g.strokeStyle = '#d8e2ee'; g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 26, 0, 7); g.stroke(); g.fillStyle = '#d8e2ee'; g.font = '700 30px sans-serif'; g.textAlign = 'center'; g.fillText('M', 32, 43); });
 const cTex = tex(64, 64, (g) => { g.fillStyle = '#5c6770'; g.font = '700 44px sans-serif'; g.textAlign = 'center'; g.fillText('C', 32, 48); });
 let buckleP = new THREE.Vector3(), midP = new THREE.Vector3();
@@ -403,7 +419,7 @@ shadowAll(torso);
 // ---------------- live screen ----------------
 const VIEWS = ['Main', 'Full-screen image', 'Ptp analysis', 'End-insp trend', 'ΔEELI trend', 'Diagnostics'], VTO = { Main: 'main', 'ΔEELI trend': 'eeli', Diagnostics: 'diag' };
 let hover = null, flash = null, toast = null;
-let cardOpen = false, viewsOpen = false, anaRun = false, anaT0 = 0, anaTab = 'Sections';
+let dimUntil = 0, cardOpen = false, viewsOpen = false, anaRun = false, anaT0 = 0, anaTab = 'Sections';
 let roiOpen = false, roiSel = 'Layers';
 let bootState = 0, devState = 0, bootT0 = 0, devT0 = 0, selfRun = false, selfT0 = 0, pressUntil = 0;
 let mode = 'standby', low = false, t0 = performance.now();
@@ -486,13 +502,13 @@ function hitsFor(m, raw) {
   else if (m === 'eeli') km({ 'Data review...': 'review', 'Signal check...': 'signal' });
   else if (m === 'analysis') { kd({ 'Data review...': 'review' }); key(344, 356, 138, 32, 'PEEP trial analysis'); key(494, 356, 138, 32, 'Customized analysis'); key(54, 408, 96, 26, 'Sections'); key(154, 408, 70, 26, 'RVD'); key(824, 67, 40, 22, '✕', 'diag'); }
   else if (m === 'diag') kd({ 'Conduct analysis': 'analysis', 'Data review...': 'review' });
-  if (m === 'device') key(120, 322, 150, 46, 'Start');
+  if (m === 'device') { key(446, 276, 66, 30, 'Start'); key(902, 576, 110, 46, 'Start/Standby'); }
   if (m === 'standby' || m === 'fault') key(380, 178, 110, 40, 'Start');
-  if (m === 'standby' || m === 'device' || m === 'fault') ['Start/Standby', 'Device check', 'Patient data'].forEach((l, i) => key(890, 66 + i * 70, 126, 60, l, l === 'Device check' ? 'device' : l === 'Start/Standby' ? 'standby' : undefined));
+  if (m === 'standby' || m === 'fault') ['Start/Standby', 'Device check', 'Patient data'].forEach((l, i) => key(890, 66 + i * 70, 126, 60, l, l === 'Device check' ? 'device' : l === 'Start/Standby' ? 'standby' : undefined));
   return H;
 }
 function hotLabel() { const s = STEPS[step]; if (mode === 'device') return devState === 0 ? 'Start' : devState === 3 ? 'Start/Standby' : null; if (mode === 'standby' && s.hot === 'Start') return selfRun ? null : 'Start'; if (viewsOpen) return s.item || null; return s.hot; }
-function hintText() { const s = STEPS[step]; if (mode === 'analysis' && anaRun) return '分析中…（Conducting analysis…）'; if (viewsOpen) return s.item ? '在 Views 選單點閃爍的「' + s.item + '」' : 'Views 選單：Main／ΔEELI trend／Diagnostics 可切換畫面'; if (mode === 'boot') return bootState === 0 ? '點機器左下角閃爍的綠色電源鍵' : '開機中…'; if (mode === 'device') return ['點螢幕上閃爍的「Start」', '按下機器右下角閃爍的飛梭旋鈕', '校正中…等待綠燈', '綠燈＝校正完成 → 點閃爍的「Start/Standby」回 Standby'][devState]; if (mode === 'standby' && s.hot === 'Start') return selfRun ? '自我測試中（實機約 30 秒）…' : s.hotMsg; if (mode === 'fault') return '試著點螢幕上的「Start」：灰色，無法按下'; return s.hot ? (s.hotMsg || '點機器螢幕上閃爍的「' + (s.hot === '✕' ? '✕ 關閉' : s.hot) + '」') : ''; }
+function hintText() { const s = STEPS[step]; if (mode === 'analysis' && anaRun) return '分析中…（Conducting analysis…）'; if (viewsOpen) return s.item ? '在 Views 選單點閃爍的「' + s.item + '」' : 'Views 選單：Main／ΔEELI trend／Diagnostics 可切換畫面'; if (mode === 'boot') return bootState === 0 ? '點機器左下角閃爍的綠色電源鍵' : '開機中…'; if (mode === 'device') return ['點螢幕上閃爍的「Start」', '按下機器右下角閃爍的飛梭旋鈕', '校正中…進度條 0% → 100%，等待綠燈', '綠燈＝校正完成 → 點閃爍的「Start/Standby」回 Standby'][devState]; if (mode === 'standby' && s.hot === 'Start') return selfRun ? '自我測試中（實機約 30 秒）…' : s.hotMsg; if (mode === 'fault') return '試著點螢幕上的「Start」：灰色，無法按下'; return s.hot ? (s.hotMsg || '點機器螢幕上閃爍的「' + (s.hot === '✕' ? '✕ 關閉' : s.hot) + '」') : ''; }
 function setHint() { const el = $('hint'); if (!el) return; const x = hintText(); el.style.display = x ? '' : 'none'; el.textContent = x ? '👆 ' + x : ''; }
 function overlay(now) {
   const hot = hotLabel(), p = 0.5 + 0.5 * Math.sin(now / 220);
@@ -532,11 +548,28 @@ function draw(now) {
       row(240, 'EIT measurements', 'On', 'Off', 0); row(310, 'PressurePod measurements', 'On', 'Off', 1);
       txt('New patient?', 90, 420, '500 18px sans-serif', '#33424a'); rr(380, 398, 110, 40, 6, '#dfe6ea'); txt('New patient', 435, 424, '600 15px sans-serif', '#33424a', 'center'); rr(505, 398, 110, 40, 6, '#dfe6ea'); txt('Patient data', 560, 424, '600 15px sans-serif', '#33424a', 'center');
       txt(mode === 'fault' ? 'Electrode belt not detected' : 'Electrode belt connected', 112, 520, '500 18px sans-serif', mode === 'fault' ? '#c0392b' : '#4a5a63'); sg.fillStyle = mode === 'fault' ? '#d8342c' : '#23a455'; sg.beginPath(); sg.arc(96, 514, 8, 0, 7); sg.fill(); }
-    else { const p = devState >= 3 ? 1 : devState === 2 ? Math.min(1, (now - devT0) / 3500) : 0;
-      txt(devState === 0 ? 'Press Start to begin the device check' : devState === 1 ? 'Now press the rotary knob (bottom right of the unit)' : devState === 2 ? 'Performing device check… (' + Math.round(p * 100) + '%)' : 'Device check finished', 120, 230, '500 22px sans-serif', '#4a5a63'); rr(120, 260, 600, 28, 14, '#dfe6ea'); rr(120, 260, 600 * p, 28, 14, '#2f6fc4');
-      rr(120, 322, 150, 46, 6, devState === 0 ? '#2f6fc4' : '#c9d3d9'); txt('Start', 195, 352, '700 20px sans-serif', devState === 0 ? '#fff' : '#8b99a1', 'center');
-      const ok = devState >= 3; sg.fillStyle = ok ? '#23c45e' : '#c8d2d8'; sg.beginPath(); sg.arc(150, 440, 28, 0, 7); sg.fill(); if (ok) { sg.fillStyle = 'rgba(35,196,94,.25)'; sg.beginPath(); sg.arc(150, 440, 42, 0, 7); sg.fill(); }
-      txt(ok ? 'Device check passed（綠燈＝校正完成）' : 'Please wait', 200, 450, '700 24px sans-serif', ok ? '#178a44' : '#7a8a93'); }
+    else {
+      const p = devState >= 3 ? 1 : devState === 2 ? Math.min(1, (now - devT0) / 5000) : 0, run = devState === 1 || devState === 2, ok = devState >= 3;
+      sg.fillStyle = '#e9f1f7'; sg.fillRect(0, 0, 1024, 640);
+      { const g = sg.createLinearGradient(0, 0, 0, 62); g.addColorStop(0, '#4a86dc'); g.addColorStop(1, '#2a62b4'); sg.fillStyle = g; sg.fillRect(0, 0, 1024, 62); }
+      txt('---', 10, 14, '400 10px sans-serif', '#cfe0f7'); txt('11:04', 215, 16, '500 11px sans-serif', '#e6f0fb'); txt('Standby', 300, 40, '600 26px sans-serif', '#fff', 'center'); txt('Artifact filter activated', 300, 52, '400 9px sans-serif', '#dce8f8', 'center'); txt('Low pass 50 [/min]', 300, 61, '400 9px sans-serif', '#dce8f8', 'center');
+      txt('Ready for device check', 470, 38, '600 24px sans-serif', '#fff');
+      sg.save(); sg.globalAlpha = 0.38; keysMain(false, -1); sg.restore();
+      if (ok) { rr(902, 576, 110, 46, 4, '#17a68c'); txt('Start/', 957, 596, '600 11px sans-serif', '#fff', 'center'); txt('Standby...', 957, 610, '600 11px sans-serif', '#fff', 'center'); }
+      const X = 24, Y = 72, W = 520, H = 548; sg.fillStyle = '#f4f8fb'; sg.fillRect(X, Y, W, H); sg.strokeStyle = '#8a9aa6'; sg.lineWidth = 2; sg.strokeRect(X, Y, W, H);
+      sg.fillStyle = '#fff'; sg.fillRect(X + 1, Y + 1, W - 2, 30); txt('Start/Standby', X + 10, Y + 21, '600 15px sans-serif', '#222');
+      if (run) { rr(X + 190, Y + 5, 215, 20, 2, '#2c4f86'); rr(X + 190, Y + 5, 215 * p, 20, 2, '#4b7fd0'); txt('Performing device check… (' + Math.round(p * 100) + ' %)', X + 297, Y + 20, '600 11px sans-serif', '#fff', 'center'); }
+      rr(X + W - 48, Y + 4, 40, 24, 3, run ? '#c9d3d9' : '#cfe3ee'); txt('✕', X + W - 28, Y + 22, '700 15px sans-serif', run ? '#8b99a1' : '#222', 'center');
+      sg.fillStyle = '#dcebf4'; sg.fillRect(X, Y + 34, W, 36); sg.fillStyle = '#9fc5d9'; sg.fillRect(X + 12, Y + 40, 76, 30); sg.fillStyle = '#fff'; sg.fillRect(X + 96, Y + 34, 76, 36); txt('Start/', X + 50, Y + 52, '500 11px sans-serif', '#223', 'center'); txt('Standby', X + 50, Y + 64, '500 11px sans-serif', '#223', 'center'); txt('Device', X + 134, Y + 50, '500 11px sans-serif', '#223', 'center'); txt('check', X + 134, Y + 63, '500 11px sans-serif', '#223', 'center');
+      sg.strokeStyle = '#9fc5d9'; sg.lineWidth = 2; sg.beginPath(); sg.moveTo(X + 172, Y + 70); sg.lineTo(X + W - 2, Y + 70); sg.stroke();
+      txt('Last check', X + 12, Y + 115, '400 13px sans-serif', '#33424a'); sg.fillStyle = '#dcebf4'; sg.fillRect(X + 8, Y + 124, W - 40, 34);
+      if (!run) { const d = new Date(), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], z = n => String(n).padStart(2, '0'); txt(ok ? z(d.getDate()) + '-' + M[d.getMonth()] + '-' + d.getFullYear() + '  ' + z(d.getHours()) + ':' + z(d.getMinutes()) : '28-Apr-2026  10:31', X + 20, Y + 146, '400 13px sans-serif', '#33424a');
+        sg.fillStyle = '#23a455'; sg.beginPath(); sg.arc(X + 206, Y + 141, 6, 0, 7); sg.fill(); txt('successful', X + 218, Y + 146, '400 13px sans-serif', '#33424a'); }
+      txt('Device check', X + 14, Y + 233, '400 13px sans-serif', '#33424a'); sg.strokeStyle = '#8a9aa6'; sg.lineWidth = 1; sg.beginPath(); sg.moveTo(X + 8, Y + 240); sg.lineTo(X + 382, Y + 240); sg.stroke();
+      rr(X + 422, Y + 204, 66, 30, 3, devState === 0 ? '#f2d36b' : '#cdd8de'); txt('Start', X + 455, Y + 224, '500 13px sans-serif', devState === 0 ? '#3a3320' : '#8b99a1', 'center');
+      txt('To start the device check:', X + 12, Y + 258, '400 12px sans-serif', '#33424a'); txt('1. Change to standby mode.', X + 12, Y + 275, '400 12px sans-serif', '#33424a'); txt('2. Connect patient cable ports to the EIT module.', X + 12, Y + 292, '400 12px sans-serif', '#33424a');
+      if (ok) { sg.fillStyle = '#23c45e'; sg.beginPath(); sg.arc(606, 190, 12, 0, 7); sg.fill(); txt('Device check successful', 630, 196, '600 16px sans-serif', '#178a44'); txt('（綠燈＝校正完成）', 630, 218, '500 13px sans-serif', '#33424a'); }
+    }
   } else if (mode === 'signal') {
     // Dräger "Signal check" dialog (electrode resistance ring + bars), modelled on the training-slide screenshot
     sg.fillStyle = '#000'; sg.fillRect(0, 0, 1024, 640); mainHeader(t); keysMain(false, -1);
@@ -700,14 +733,14 @@ function draw(now) {
 const D = { y: '#ffd666', b: '#5fb4ff', r: '#ff6b6b', g: '#4cd97b', p: '#c58cff', t: '#3cc6cf', gy: '#9aa5ad', w: '#ffffff' };
 const STEPS = [
   { k: 'STEP 01 · 開機', t: '開機，Trunk cable 插進機身', b: [['g', '按螢幕左下角的綠色電源鍵開機'], ['y', 'Trunk cable 分叉的綠（R）、紅（L）插頭，依顏色對位插進機身側面的 R / L 插孔'], ['t', '接著做 Device Check 校正；校正完成後才連接電極綁帶']], cam: [1.2, 1.2, 0.7], tg: [-0.5, 0.82, -0.05], mode: 'boot', labs: ['pwr', 'tconn', 'tport'], calib: true },
-  { k: 'STEP 01 · 校正', t: 'Device Check', b: [['y', '螢幕選「Device check」'], ['b', '按 Start，再按右下的飛梭旋鈕確認'], ['g', '等待自動測試（顯示 Performing device check…），綠燈＝校正完成'], ['r', '失敗時依畫面訊息檢查插頭；問題持續就停止使用，聯絡儀器組']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'device', labs: ['knob', 'pwr'], calib: true },
+  { k: 'STEP 01 · 校正', t: 'Device Check', b: [['y', '螢幕選「Device check」'], ['b', '按 Start，再按右下的飛梭旋鈕確認；上方進度條從 0% 跑到 100%'], ['g', '等待自動測試（顯示 Performing device check…），綠燈＝校正完成'], ['r', '失敗時依畫面訊息檢查插頭；問題持續就停止使用，聯絡儀器組']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'device', labs: ['knob', 'pwr'], calib: true },
   { k: 'STEP 01', t: 'Trunk cable 與 Patient cable', b: [['t', '停留在 Standby 畫面'], ['y', '字母對字母：L 對 L Trunk cable、R 對 R Trunk cable']], cam: [0.3, 0.95, 1.25], tg: [-0.12, 0.55, 0.12], mode: 'standby', labs: ['tport', 'portL', 'portR'] },
   { k: '故障判斷', t: 'Electrode belt not detected', b: [['y', '綁到病人身上之前，先接好 Trunk / Patient cable、扣上扣環 C，再確認 Start 的顏色'], ['g', 'Start 是「綠色」＝可以按，可開始測量'], ['r', 'Start 是「灰色」＝不能按，且畫面顯示「Electrode belt not detected」'], ['t', '仍然無法排除：視為儀器故障，請告知儀器組請修']], cam: [0.55, 1.3, 2.0], tg: [-0.1, 1.0, 0.1], mode: 'fault', pre: true, labs: ['pwr'] },
   { k: 'STEP 02–04', t: '綁帶在第 4–6 肋間', b: [['t', '約腋下 5 cm、兩乳頭位置'], ['y', '胸圍＝左腋窩到右腋窩 × 2'], ['b', '介於兩個尺寸之間，一律選較大的尺寸']], cam: [0.78, 1.32, 1.7], tg: [0.7, 1.22, 0.1], sign: true, mode: 'standby', labs: ['ics'], guide: true },
   { k: 'STEP 03–04', t: '導極方向', b: [['y', '1-2-3 導極在病人左胸'], ['b', '中線凸起（8、9 之間）對準脊椎'], ['t', '第 1、16 導極對稱於胸骨']], cam: [1.25, 1.33, 0.3], tg: [0.5, 1.29, 0.1], mode: 'standby', labs: ['e1', 'e3', 'mid', 'e16'], orbit: true },
-  { k: 'STEP 04', t: '扣環 C 在胸骨柄', b: [['y', '扣環 C 放在胸骨柄處（前側）'], ['r', '2026/06/26 起，仰臥、俯臥都一樣']], cam: [0.6, 1.36, 0.8], tg: [0.5, 1.29, 0.12], mode: 'standby', labs: ['buckle'] },
+  { k: 'STEP 04', t: '扣環 C 在胸骨柄', b: [['y', '扣環 C 扣在綁帶上的金色金屬扣，位置在胸骨柄處（前側）'], ['r', '2026/06/26 起，仰臥、俯臥都一樣']], cam: [0.6, 1.36, 0.8], tg: [0.5, 1.29, 0.12], mode: 'standby', labs: ['buckle'] },
   { k: 'STEP 03', t: 'Reference 電極貼腹部', b: [['t', '仰臥、趴臥（俯臥）Reference 電極都貼在腹部'], ['y', '選沒有心跳干擾的平坦部位'], ['b', '接上 reference 電極扣'], ['r', '開始後若出現「Check reference electrode」→ 檢查參考電極是否貼妥']], cam: [0.82, 1.14, 0.98], tg: [0.5, 1.1, 0.12], mode: 'standby', labs: ['ref'] },
-  { k: 'STEP 06', t: 'Start 開始測量', b: [['y', '電極綁帶、Reference 都接好後，點螢幕上的「Start」'], ['b', '機器自我測試約 30 秒，結束後顯示 Main view'], ['r', 'Start 是灰色、畫面顯示「Electrode belt not detected」→ 回頭檢查綁帶、扣環 C 與 Trunk cable']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Start', hotMsg: '點螢幕上閃爍的「Start」，機器自我測試（實機約 30 秒）後進入畫面', mode: 'standby', labs: [] },
+  { k: 'STEP 06', t: 'Start 開始測量', b: [['y', '電極綁帶、Reference 都接好後，點螢幕上的「Start」'], ['b', '機器自我測試約 30 秒，結束後顯示 Main view']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Start', hotMsg: '點螢幕上閃爍的「Start」，機器自我測試（實機約 30 秒）後進入畫面', mode: 'standby', labs: [] },
   { k: 'STEP 05', t: 'Signal check', b: [['gy', '灰色＝正常，可以進行下一步'], ['w', '白色＝不良：檢查接觸、補塗 Jelly'], ['r', '紅色＝極度不良：重新塗 Jelly']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: '✕', mode: 'signal', labs: [] },
   { k: 'STEP 07', t: 'Main view 怎麼看', b: [['b', '上：Dynamic image（即時）；下：Minute image（1 分鐘平均）'], ['y', '白→藍＝通氣量大；黑＝幾乎沒有通氣'], ['t', 'ROI 1–4 由腹側到背側；各層加總 ＝ Global 100%'], ['g', '健康肺：腹側約 8–15%、中腹約 35–40%、中背約 35–40%、背側約 8–15%'], ['p', '想看分區比例：點「Set ROI...」選 Layers（分層）或 Quadrants（四象限）']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Enhance contrast', mode: 'main', labs: [] },
   { k: 'STEP 06', t: 'Enhance contrast 看綁帶高度', b: [['b', '主畫面按「Enhance contrast」'], ['p', '兩側反覆出現紫色負電位（橫膈動作）＝綁帶太低'], ['t', '往上調回第 4–6 肋間再看一次'], ['y', '負電位也可能是心臟／縱膈、肋膜積水、氣胸、pendelluft、綁帶移動']], cam: [-0.2, 1.52, 0.98], tg: [-0.72, 1.42, 0.0], hot: 'Enhance contrast', hotMsg: '再點一次「Enhance contrast」關閉，回到主畫面', mode: 'enhance', labs: ['beltL'], toggle: true },
@@ -716,7 +749,7 @@ const STEPS = [
   { k: 'STEP 09', t: 'Diagnostic View 判讀', b: [['b', '藍色標籤「A 20」＝階段字母＋該階 PEEP（cmH₂O）'], ['b', '上排為每階的潮氣影像，由 A 往 H 依序遞減 PEEP（例：20 → 6，每階 2）'], ['y', 'C loss HP（橘）：較高 PEEP 局部順應性下降 → 過度擴張 OD'], ['p', 'C loss LP（白）：較低 PEEP 局部順應性下降 → 塌陷 CL'], ['t', '兩條線的交錯點＝最少 OD 與最少 CL 的壓力值（less VILI）＝個人化最佳 PEEP']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Views...', item: 'ΔEELI trend', hotMsg: '點「Views...」，在選單選「ΔEELI trend」', mode: 'diag', labs: [] },
   { k: 'STEP 10', t: 'ΔEELI 看肺容積是否穩定', b: [['b', 'ΔEELI＝吐氣末肺電阻抗變化，可反映吐氣末肺容積變化（R² = 0.95）'], ['y', 'Incremental：EELI 突然增加 → PEEP = LIP；Decremental：突然下降 → PEEP = UIP'], ['t', 'Ref / C 兩個游標比較，找到維持穩定的 PEEP 區間'], ['r', '僅為相對值：姿勢、綁帶位置、自主呼吸都會干擾，不適合跨日比較']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Data review...', mode: 'eeli', labs: [] },
   { k: 'STEP 11', t: 'Data review 比較兩個時間點', b: [['b', '按右側「Data review...」，在 Global 拖曳兩條游標：Ref（藍）與 C（白）'], ['y', '上排：Change（C 減 Ref）、Tidal image Ref、Tidal image C'], ['t', '左下表格比較兩點的 TV ROI 1–4、PEEP、VT、PIP'], ['g', '例：PEEP 12 → 16，ROI 4（背側）由 12% 增加到 20%']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Data review...', hotMsg: '再點一次「Data review...」回到主畫面', mode: 'review', labs: [] },
-  { k: 'STEP 12 · 清潔', t: '使用後清潔綁帶', b: [['g', '測量結束後，取下病人身上的導極綁帶'], ['y', '方法一：用「克菌寧 2% 殺菌液」（含 Chlorhexidine 與 75% 酒精）沾棉棒，擦拭綁帶與導極'], ['b', '方法二：用漂白紙巾（如 Kimtech WETTASK 濕巾）擦拭整條綁帶']], cam: [0.78, 1.32, 1.7], tg: [0.7, 1.22, 0.1], mode: 'standby', labs: [] },
+  { k: 'STEP 12 · 清潔', t: '使用後清潔綁帶', b: [['g', '測量結束後，取下病人身上的導極綁帶'], ['y', '方法一：用「克菌寧 2% 殺菌液」（含 Chlorhexidine 與 75% 酒精）沾棉棒，擦拭綁帶與導極'], ['b', '方法二：用漂白紙巾擦拭整條綁帶']], cam: [0.78, 1.32, 1.7], tg: [0.7, 1.22, 0.1], mode: 'standby', labs: [] },
 ];
 const LABS = {
   mon: () => [worldOf(mon, new THREE.Vector3(0, 0.2, 0)), 'Infinity C500 顯示器（A）', 'y'],
@@ -779,7 +812,7 @@ function pick(e) { const r = canvas.getBoundingClientRect(); mp.set((e.clientX -
   const i = ray.intersectObject(screen)[0]; if (!i || !i.uv) return null; const x = i.uv.x * 1024, y = (1 - i.uv.y) * 640;
   return hitsFor(mode).find(h => x >= h.x - 2 && x <= h.x + h.w + 2 && y >= h.y - 2 && y <= h.y + h.h + 2) || null; }
 function press(h) { const now = performance.now(); flash = { h, until: now + 280 };
-  if (h.label === 'Start' && mode === 'device') { devState = 1; setHint(); return; }
+  if (h.label === 'Start' && mode === 'device') { if (devState === 0) { devState = 1; setHint(); } return; }
   if (h.label === 'Start' && mode === 'fault') { toast = { msg: 'Start 無法按下：Electrode belt not detected（先檢查綁帶與扣環 C）', until: now + 2600 }; return; }
   if (h.label === 'Start' && mode === 'standby') { if (STEPS[step].hot === 'Start') { selfRun = true; selfT0 = now; setHint(); } else toast = { msg: '此時先不要按 Start：先完成綁帶與 Reference 電極', until: now + 2400 }; return; }
   if (h.label === 'Start/Standby' && mode === 'device') { if (devState === 3) goStep(step + 1); else toast = { msg: '先完成 Device check（按 Start → 按旋鈕 → 等綠燈）', until: now + 2400 }; return; }
@@ -818,11 +851,13 @@ function loop(now) {
   const want = STEPS[step].guide ? 0.28 + 0.12 * Math.sin(now / 400) : 0; guide.material.opacity += (want - guide.material.opacity) * 0.1;
   pwr.material.emissiveIntensity = 1.1 + 0.4 * Math.sin(now / 300);
   if (bootState === 1 && now - bootT0 > 3200) { bootState = 2; setHint(); setTimeout(() => { if (mode === 'boot') goStep(step + 1); }, 1000); }
-  if (devState === 2 && now - devT0 > 3500) { devState = 3; setHint(); }
+  if (devState === 2 && now - devT0 > 5000) { devState = 3; setHint(); }
   if (selfRun && now - selfT0 > 3500) { selfRun = false; goStep(step + 1); }
   if (anaRun && now - anaT0 > 2700) { anaRun = false; if (mode === 'analysis') press({ label: 'x', to: 'diag' }); }
   { const dz = now < pressUntil ? -0.004 : 0; knob.position.z = 0.045 + dz; knobCap.position.z = 0.056 + dz; const pr = 1 + 0.18 * Math.sin(now / 200);
     ringP.visible = mode === 'boot' && bootState === 0; ringK.visible = mode === 'device' && devState === 1; ringP.scale.setScalar(pr); ringK.scale.setScalar(pr); }
+  { const T = controls.target; T.x = Math.max(-1.8, Math.min(1.8, T.x)); T.y = Math.max(0.05, Math.min(2.2, T.y)); T.z = Math.max(-1.2, Math.min(1.6, T.z)); }
+  if (dimUntil && now > dimUntil) { dimUntil = 0; $('card').classList.remove('dim'); }
   controls.update(); draw(now); renderer.render(scene, camera);
   for (const el of labsEl.children) { const f = LABS[el.dataset.k]; if (!f) continue; const [p, label, cls] = f(); v.copy(p).project(camera);
     const vis = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; el.style.opacity = vis ? 1 : 0;
@@ -830,6 +865,11 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 camera.position.set(1.4, 1.9, 3.4); controls.target.set(-0.05, 1.1, 0);
+const dimCard = () => { dimUntil = performance.now() + 2200; $('card').classList.add('dim'); };
+canvas.addEventListener('wheel', dimCard, { passive: true });
+canvas.addEventListener('pointermove', e => { if (e.buttons) dimCard(); }, { passive: true });
+canvas.addEventListener('touchmove', dimCard, { passive: true });
+$('rv').onclick = () => render();
 render(); resize(); $('load').remove(); requestAnimationFrame(loop);
 }
 </script>
