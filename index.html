@@ -421,7 +421,7 @@ const VIEWS = ['Main', 'Full-screen image', 'Ptp analysis', 'End-insp trend', '�
 let hover = null, flash = null, toast = null;
 let dimUntil = 0, cardOpen = false, viewsOpen = false, anaRun = false, anaT0 = 0, anaTab = 'Sections';
 let roiOpen = false, roiSel = 'Layers';
-let bootState = 0, devState = 0, bootT0 = 0, devT0 = 0, selfRun = false, selfT0 = 0, pressUntil = 0;
+let setupTab = 0, setupSub = 0, bootState = 0, devState = 0, bootT0 = 0, devT0 = 0, selfRun = false, selfT0 = 0, pressUntil = 0;
 let mode = 'standby', low = false, t0 = performance.now();
 const rr = (x, y, w, h, r, f) => { sg.beginPath(); sg.roundRect(x, y, w, h, r); sg.fillStyle = f; sg.fill(); };
 const txt = (s, x, y, f, c, a = 'left') => { sg.font = f; sg.fillStyle = c; sg.textAlign = a; sg.fillText(s, x, y); };
@@ -496,15 +496,16 @@ function hitsFor(m, raw) {
   const H = [], key = (x, y, w, h, label, to) => H.push({ x, y, w, h, label, to });
   const km = go => ['Views...', 'Freeze display', 'Export screenshot', 'Mark event...', 'Data review...', 'Record', '', 'Signal check...', 'System setup...', 'Start/Standby...'].forEach((l, i) => { if (l) key(902, (i < 7 ? 58 + i * 58 : 458 + (i - 7) * 58) + 2, 110, 46, l, go[l]); });
   const kd = go => DK.forEach((l, i) => { if (l) key(902, 56 + i * 41 + 2, 110, 36, l, go[l]); });
-  if (m === 'main' || m === 'enhance') { km({ 'Data review...': 'review', 'Signal check...': 'signal' }); key(118, 456, 70, 30, 'Enhance contrast', m === 'enhance' ? 'main' : 'enhance'); key(196, 456, 66, 30, 'Set ROI...', 'roi'); }
-  else if (m === 'signal') { km({ 'Data review...': 'review', 'Signal check...': 'main' }); key(824, 65, 40, 25, '✕', 'main'); }
-  else if (m === 'review') km({ 'Data review...': 'main', 'Signal check...': 'signal' });
-  else if (m === 'eeli') km({ 'Data review...': 'review', 'Signal check...': 'signal' });
-  else if (m === 'analysis') { kd({ 'Data review...': 'review' }); key(344, 356, 138, 32, 'PEEP trial analysis'); key(494, 356, 138, 32, 'Customized analysis'); key(54, 408, 96, 26, 'Sections'); key(154, 408, 70, 26, 'RVD'); key(824, 67, 40, 22, '✕', 'diag'); }
-  else if (m === 'diag') kd({ 'Conduct analysis': 'analysis', 'Data review...': 'review' });
+  if (m === 'main' || m === 'enhance') { km({ 'Data review...': 'review', 'Signal check...': 'signal', 'System setup...': 'setup' }); key(118, 456, 70, 30, 'Enhance contrast', m === 'enhance' ? 'main' : 'enhance'); key(196, 456, 66, 30, 'Set ROI...', 'roi'); }
+  else if (m === 'signal') { km({ 'Data review...': 'review', 'Signal check...': 'main', 'System setup...': 'setup' }); key(824, 65, 40, 25, '✕', 'main'); }
+  else if (m === 'review') km({ 'Data review...': 'main', 'Signal check...': 'signal', 'System setup...': 'setup' });
+  else if (m === 'setup') { km({ 'Data review...': 'review', 'Signal check...': 'signal', 'System setup...': 'main' }); key(824, 65, 40, 25, '✕', 'main'); ['Screen layout', 'EIT settings', 'System', 'Data recording'].forEach((l, i) => key(34 + i * 96, 84, 92, 26, 'T:' + l)); ['Overview', 'Display', 'MEDIBUS import', 'Parameter selection'].forEach((l, i) => key(720, 150 + i * 44, 130, 38, 'S:' + l)); }
+  else if (m === 'eeli') km({ 'Data review...': 'review', 'Signal check...': 'signal', 'System setup...': 'setup' });
+  else if (m === 'analysis') { kd({ 'Data review...': 'review', 'Signal check...': 'signal' }); key(344, 356, 138, 32, 'PEEP trial analysis'); key(494, 356, 138, 32, 'Customized analysis'); key(54, 408, 96, 26, 'Sections'); key(154, 408, 70, 26, 'RVD'); key(824, 67, 40, 22, '✕', 'diag'); }
+  else if (m === 'diag') kd({ 'Conduct analysis': 'analysis', 'Data review...': 'review', 'Signal check...': 'signal' });
   if (m === 'device') { key(446, 276, 66, 30, 'Start'); key(902, 576, 110, 46, 'Start/Standby'); }
   if (m === 'standby' || m === 'fault') key(380, 178, 110, 40, 'Start');
-  if (m === 'standby' || m === 'fault') ['Start/Standby', 'Device check', 'Patient data'].forEach((l, i) => key(890, 66 + i * 70, 126, 60, l, l === 'Device check' ? 'device' : l === 'Start/Standby' ? 'standby' : undefined));
+  if (m === 'standby' || m === 'fault') { key(194, 76, 100, 28, 'Device check', 'device'); key(902, 576, 110, 46, 'Start/Standby...'); }
   return H;
 }
 function hotLabel() { const s = STEPS[step]; if (mode === 'device') return devState === 0 ? 'Start' : devState === 3 ? 'Start/Standby' : null; if (mode === 'standby' && s.hot === 'Start') return selfRun ? null : 'Start'; if (viewsOpen) return s.item || null; return s.hot; }
@@ -539,8 +540,11 @@ function draw(now) {
   } else if (mode === 'standby' || mode === 'device' || mode === 'fault') {
     sg.fillStyle = '#e9eef0'; sg.fillRect(0, 0, 1024, 640); header('Standby', 'Adult'); keys(mode === 'device' ? 'device' : 'standby', false);
     if (mode === 'fault') txt('Electrode belt not detected', 790, 36, '600 20px sans-serif', '#fff', 'center');
-    rr(60, 100, 780, 470, 14, '#fff'); txt(mode === 'device' ? 'Device check' : 'Start / Standby', 90, 150, '700 26px sans-serif', '#22313a');
+    rr(60, 100, 780, 470, 14, '#fff'); txt(mode === 'device' ? 'Device check' : 'Start / Standby', 90, 140, '700 26px sans-serif', '#22313a');
     if (mode === 'standby' || mode === 'fault') {
+      sg.fillStyle = '#e9eef0'; sg.fillRect(884, 56, 140, 584); sg.save(); sg.globalAlpha = 0.5; keysMain(false, -1); sg.restore();
+      rr(902, 576, 110, 46, 4, '#1f3340'); txt('Start/', 957, 596, '600 11px sans-serif', '#fff', 'center'); txt('Standby...', 957, 610, '600 11px sans-serif', '#fff', 'center');
+      rr(70, 76, 120, 28, 4, '#fff'); txt('Start/Standby', 130, 96, '600 13px sans-serif', '#22313a', 'center'); rr(194, 76, 100, 28, 4, '#c9dce6'); txt('Device check', 244, 96, '600 13px sans-serif', '#33424a', 'center');
       const row = (y, l, a, b, on) => { txt(l, 90, y + 34, '500 20px sans-serif', '#33424a'); rr(380, y + 8, 110, 40, 6, on === 0 ? '#2f6fc4' : '#dfe6ea'); txt(a, 435, y + 35, '700 17px sans-serif', on === 0 ? '#fff' : '#33424a', 'center'); rr(505, y + 8, 110, 40, 6, on === 1 ? '#2f6fc4' : '#dfe6ea'); txt(b, 560, y + 35, '700 17px sans-serif', on === 1 ? '#fff' : '#33424a', 'center'); };
       row(170, 'Measurements', 'Start', 'Standby', -1);
       if (mode === 'fault') { rr(380, 178, 110, 40, 6, '#c3cbd0'); txt('Start', 435, 205, '700 17px sans-serif', '#8a979e', 'center'); sg.strokeStyle = '#d8342c'; sg.lineWidth = 3; sg.strokeRect(376, 174, 118, 48); }
@@ -597,6 +601,20 @@ function draw(now) {
     { const so = (str, y, fill, stroke) => { sg.font = '700 16px sans-serif'; sg.textAlign = 'center'; sg.lineJoin = 'round'; if (stroke) { sg.lineWidth = 4; sg.strokeStyle = stroke; sg.strokeText(str, 690, y); } sg.fillStyle = fill; sg.fillText(str, 690, y); };
       if (fixed) so('補塗 Jelly 後：全部正常（灰色）', 150, '#7a858e', null);
       else { so('白色＝第 6 導極接觸不良', 138, '#ffffff', '#5b6670'); so('紅色＝第 12 導極（> 300 Ω）', 164, '#e03a2e', null); } }
+  } else if (mode === 'setup') {
+    // Dräger "System setup" dialog: 4 tabs on top, sub-tabs on the right (after the training video)
+    sg.fillStyle = '#000'; sg.fillRect(0, 0, 1024, 640); mainHeader(t); keysMain(false, -1);
+    rr(902, 520, 110, 46, 3, '#1f3340'); txt('System', 957, 540, '600 11px sans-serif', '#fff', 'center'); txt('setup...', 957, 554, '600 11px sans-serif', '#fff', 'center');
+    const X = 24, Y = 62, W = 846, H = 568; sg.fillStyle = '#e9f9f3'; sg.fillRect(X, Y, W, H); sg.strokeStyle = '#111'; sg.lineWidth = 2; sg.strokeRect(X, Y, W, H);
+    sg.fillStyle = '#fff'; sg.fillRect(X + 1, Y + 1, W - 2, 30); txt('System setup', X + 12, Y + 22, '600 16px sans-serif', '#111'); rr(X + W - 46, Y + 3, 40, 25, 3, '#cfe9de'); txt('✕', X + W - 26, Y + 22, '700 16px sans-serif', '#111', 'center');
+    ['Screen layout', 'EIT settings', 'System', 'Data recording'].forEach((l, i) => { const on = setupTab === i; rr(34 + i * 96, 84, 92, 26, 3, on ? '#fff' : '#bfe0d2'); txt(l, 80 + i * 96, 102, (on ? '600' : '400') + ' 12px sans-serif', '#223', 'center'); });
+    sg.fillStyle = '#fff'; sg.fillRect(34, 112, 676, 480); sg.strokeStyle = '#8fb5a6'; sg.lineWidth = 1; sg.strokeRect(34, 112, 676, 480);
+    const SUB = ['Overview', 'Display', 'MEDIBUS import', 'Parameter selection'];
+    SUB.forEach((l, i) => { const on = setupSub === i; rr(720, 150 + i * 44, 130, 38, 3, on ? '#fff' : '#a7cdbd'); sg.strokeStyle = '#6f9a8a'; sg.strokeRect(720, 150 + i * 44, 130, 38); l.split(' ').forEach((w, k, a) => txt(w, 785, 172 + i * 44 - (a.length - 1) * 6 + k * 13, '400 11px sans-serif', '#223', 'center')); });
+    if (setupTab === 0) { const rows = [['Display', 'Filtering, image settings, time scale, baseline update'], ['MEDIBUS import', 'Configure import of MEDIBUS data'], ['Parameter selection', 'Configure display of imported waveforms and trend data']];
+      if (setupSub === 0) rows.forEach((r, i) => { rr(50, 150 + i * 44, 640, 36, 3, '#b9e0d3'); txt(r[1], 62, 173 + i * 44, '400 13px sans-serif', '#223'); });
+      else txt(SUB[setupSub] + '：' + rows[setupSub - 1][1], 60, 174, '400 13px sans-serif', '#223'); }
+    else txt('（此分頁本訓練不需要設定）', 60, 174, '400 13px sans-serif', '#667');
   } else if (mode === 'analysis') {
     // "Conduct analysis" dialog as in the Dräger tutorial video: Global trace (PEEP / EIP) with section bands, User analysis buttons, Sections / RVD tabs
     sg.fillStyle = '#000'; sg.fillRect(0, 0, 1024, 640); mainHeader(t); keysDiag(false, 'Conduct analysis');
@@ -736,7 +754,7 @@ const STEPS = [
   { k: 'STEP 01 · 校正', t: 'Device Check', b: [['y', '螢幕選「Device check」'], ['b', '按 Start，再按右下的飛梭旋鈕確認；上方進度條從 0% 跑到 100%'], ['g', '等待自動測試（顯示 Performing device check…），綠燈＝校正完成'], ['r', '失敗時依畫面訊息檢查插頭；問題持續就停止使用，聯絡儀器組']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], mode: 'device', labs: ['knob', 'pwr'], calib: true },
   { k: 'STEP 01', t: 'Trunk cable 與 Patient cable', b: [['t', '停留在 Standby 畫面'], ['y', '字母對字母：L 對 L Trunk cable、R 對 R Trunk cable']], cam: [0.3, 0.95, 1.25], tg: [-0.12, 0.55, 0.12], mode: 'standby', labs: ['tport', 'portL', 'portR'] },
   { k: '故障判斷', t: 'Electrode belt not detected', b: [['y', '綁到病人身上之前，先接好 Trunk / Patient cable、扣上扣環 C，再確認 Start 的顏色'], ['g', 'Start 是「綠色」＝可以按，可開始測量'], ['r', 'Start 是「灰色」＝不能按，且畫面顯示「Electrode belt not detected」'], ['t', '仍然無法排除：視為儀器故障，請告知儀器組請修']], cam: [0.55, 1.3, 2.0], tg: [-0.1, 1.0, 0.1], mode: 'fault', pre: true, labs: ['pwr'] },
-  { k: 'STEP 02–04', t: '綁帶在第 4–6 肋間', b: [['t', '約腋下 5 cm、兩乳頭位置'], ['y', '胸圍＝左腋窩到右腋窩 × 2'], ['b', '介於兩個尺寸之間，一律選較大的尺寸']], cam: [0.78, 1.32, 1.7], tg: [0.7, 1.22, 0.1], sign: true, mode: 'standby', labs: ['ics'], guide: true },
+  { k: 'STEP 02–04', t: '綁帶在第 4–6 肋間', b: [['t', '約腋下 5 cm、兩乳頭位置'], ['y', '胸圍＝左腋窩到右腋窩 × 2'], ['b', '介於兩個尺寸之間，一律選較大的尺寸'], ['r', '太高（緊貼腋下）：縱隔不在導極平面內，分不清左右肺；太低（男性乳頭下 ≥ 2 cm、女性乳房下）：會混入橫膈運動，不同 PEEP 的影像難比較']], cam: [0.78, 1.32, 1.7], tg: [0.7, 1.22, 0.1], sign: true, mode: 'standby', labs: ['ics'], guide: true },
   { k: 'STEP 03–04', t: '導極方向', b: [['y', '1-2-3 導極在病人左胸'], ['b', '中線凸起（8、9 之間）對準脊椎'], ['t', '第 1、16 導極對稱於胸骨']], cam: [1.25, 1.33, 0.3], tg: [0.5, 1.29, 0.1], mode: 'standby', labs: ['e1', 'e3', 'mid', 'e16'], orbit: true },
   { k: 'STEP 04', t: '扣環 C 在胸骨柄', b: [['y', '扣環 C 扣在綁帶上的金色金屬扣，位置在胸骨柄處（前側）'], ['r', '2026/06/26 起，仰臥、俯臥都一樣']], cam: [0.6, 1.36, 0.8], tg: [0.5, 1.29, 0.12], mode: 'standby', labs: ['buckle'] },
   { k: 'STEP 03', t: 'Reference 電極貼腹部', b: [['t', '仰臥、趴臥（俯臥）Reference 電極都貼在腹部'], ['y', '選沒有心跳干擾的平坦部位'], ['b', '接上 reference 電極扣'], ['r', '開始後若出現「Check reference electrode」→ 檢查參考電極是否貼妥']], cam: [0.82, 1.14, 0.98], tg: [0.5, 1.1, 0.12], mode: 'standby', labs: ['ref'] },
@@ -818,10 +836,11 @@ function press(h) { const now = performance.now(); flash = { h, until: now + 280
   if (h.label === 'Start/Standby' && mode === 'device') { if (devState === 3) goStep(step + 1); else toast = { msg: '先完成 Device check（按 Start → 按旋鈕 → 等綠燈）', until: now + 2400 }; return; }
   if (h.label === 'Capture analysis') { toast = { msg: 'Capture analysis：把目前分析結果存成快照（本訓練不需要）', until: now + 2200 }; return; }
   if (mode === 'analysis') { if (h.label === 'PEEP trial analysis') { if (!anaRun) { anaRun = true; anaT0 = now; setHint(); } return; } if (h.label === 'Customized analysis') { toast = { msg: 'Customized analysis：本訓練用 PEEP trial analysis', until: now + 2000 }; return; } if (h.label === 'Sections' || h.label === 'RVD') { anaTab = h.label; return; } }
+  if (h.label.startsWith('T:')) { setupTab = ['Screen layout', 'EIT settings', 'System', 'Data recording'].indexOf(h.label.slice(2)); setupSub = 0; return; } if (h.label.startsWith('S:')) { setupSub = ['Overview', 'Display', 'MEDIBUS import', 'Parameter selection'].indexOf(h.label.slice(2)); return; }
   if (h.label === 'Views...') { viewsOpen = true; setHint(); return; } if (h.label === 'Views✕') { viewsOpen = false; setHint(); return; }
   if (VIEWS.includes(h.label) && viewsOpen) { viewsOpen = false; if (!h.to) { toast = { msg: h.label + '：本操作不需要', until: now + 1800 }; setHint(); return; } const tt = h.label === 'Diagnostics' && ['main', 'enhance', 'signal', 'review'].includes(mode) ? 'analysis' : h.to; h = { label: h.label, to: tt }; }
   if (h.label === 'Set ROI...') { roiOpen = true; return; } if (h.label === 'ROI✕') { roiOpen = false; return; } if (h.label === 'Layers' || h.label === 'Quadrants') { roiSel = h.label; return; }
-  if (!h.to) return;
+  if (!h.to) { const KT = { 'Freeze display': 'Freeze display：凍結畫面方便觀察（本操作不需要）', 'Export screenshot': 'Export screenshot：把目前畫面存成圖檔（本操作不需要）', 'Mark event...': 'Mark event...：在趨勢上標記事件，如調整 PEEP（本操作不需要）', 'Record': 'Record：開始錄製 EIT 資料（本操作不需要）', 'System setup...': 'System setup...：系統設定（本操作不需要）', 'Start/Standby...': 'Start/Standby...：回到 Standby 畫面（本操作不需要）', 'Help...': 'Help...：說明（本操作不需要）', 'Create report': 'Create report：產生分析報告（本操作不需要）' }; if (KT[h.label]) toast = { msg: KT[h.label], until: now + 2400 }; return; }
   if (['main', 'enhance', 'signal', 'analysis', 'diag', 'eeli', 'review'].includes(h.to)) { const c = STEPS.map((s, i) => s.mode === h.to ? i : -1).filter(i => i >= 0), nx = c.find(i => i > step); step = nx !== undefined ? nx : c[0]; render(true); } else mode = h.to; }
 const hw = [pwr, pwr2, knob, knobCap, ykey];
 function pick3(e) { const r = canvas.getBoundingClientRect(); mp.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)); ray.setFromCamera(mp, camera); const i = ray.intersectObjects(hw)[0]; if (!i) return null; return (i.object === pwr || i.object === pwr2) ? 'power' : i.object === ykey ? 'ykey' : 'knob'; }
