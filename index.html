@@ -547,7 +547,7 @@ function draw(now) {
       rr(70, 76, 120, 28, 4, '#fff'); txt('Start/Standby', 130, 96, '600 13px sans-serif', '#22313a', 'center'); rr(194, 76, 100, 28, 4, '#c9dce6'); txt('Device check', 244, 96, '600 13px sans-serif', '#33424a', 'center');
       const row = (y, l, a, b, on) => { txt(l, 90, y + 34, '500 20px sans-serif', '#33424a'); rr(380, y + 8, 110, 40, 6, on === 0 ? '#2f6fc4' : '#dfe6ea'); txt(a, 435, y + 35, '700 17px sans-serif', on === 0 ? '#fff' : '#33424a', 'center'); rr(505, y + 8, 110, 40, 6, on === 1 ? '#2f6fc4' : '#dfe6ea'); txt(b, 560, y + 35, '700 17px sans-serif', on === 1 ? '#fff' : '#33424a', 'center'); };
       row(170, 'Measurements', 'Start', 'Standby', -1);
-      if (mode === 'fault') { rr(380, 178, 110, 40, 6, '#c3cbd0'); txt('Start', 435, 205, '700 17px sans-serif', '#8a979e', 'center'); sg.strokeStyle = '#d8342c'; sg.lineWidth = 3; sg.strokeRect(376, 174, 118, 48); }
+      if (mode === 'fault') { rr(380, 178, 110, 40, 6, '#c3cbd0'); txt('Start', 435, 205, '700 17px sans-serif', '#8a979e', 'center'); { const pu = 0.5 + 0.5 * Math.sin(now / 260); sg.save(); sg.shadowColor = '#ff2a1f'; sg.shadowBlur = 12 + 14 * pu; sg.strokeStyle = '#ff1a10'; sg.lineWidth = 6; sg.strokeRect(372, 170, 126, 56); sg.restore(); } }
       else { rr(380, 178, 110, 40, 6, '#23a455'); txt('Start', 435, 205, '700 17px sans-serif', '#fff', 'center'); sg.strokeStyle = '#23a455'; sg.lineWidth = 3; sg.strokeRect(376, 174, 118, 48); }
       row(240, 'EIT measurements', 'On', 'Off', 0); row(310, 'PressurePod measurements', 'On', 'Off', 1);
       txt('New patient?', 90, 420, '500 18px sans-serif', '#33424a'); rr(380, 398, 110, 40, 6, '#dfe6ea'); txt('New patient', 435, 424, '600 15px sans-serif', '#33424a', 'center'); rr(505, 398, 110, 40, 6, '#dfe6ea'); txt('Patient data', 560, 424, '600 15px sans-serif', '#33424a', 'center');
@@ -767,7 +767,7 @@ const STEPS = [
   { k: 'STEP 09', t: 'Diagnostic View 判讀', b: [['b', '藍色標籤「A 20」＝階段字母＋該階 PEEP（cmH₂O）'], ['b', '上排為每階的潮氣影像，由 A 往 H 依序遞減 PEEP（例：20 → 6，每階 2）'], ['y', 'C loss HP（橘）：較高 PEEP 局部順應性下降 → 過度擴張 OD'], ['p', 'C loss LP（白）：較低 PEEP 局部順應性下降 → 塌陷 CL'], ['t', '兩條線的交錯點＝最少 OD 與最少 CL 的壓力值（less VILI）＝個人化最佳 PEEP']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Views...', item: 'ΔEELI trend', hotMsg: '點「Views...」，在選單選「ΔEELI trend」', mode: 'diag', labs: [] },
   { k: 'STEP 10', t: 'ΔEELI 看肺容積是否穩定', b: [['b', 'ΔEELI＝吐氣末肺電阻抗變化，可反映吐氣末肺容積變化（R² = 0.95）'], ['y', 'Incremental：EELI 突然增加 → PEEP = LIP；Decremental：突然下降 → PEEP = UIP'], ['t', 'Ref / C 兩個游標比較，找到維持穩定的 PEEP 區間'], ['r', '僅為相對值：姿勢、綁帶位置、自主呼吸都會干擾，不適合跨日比較']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Data review...', mode: 'eeli', labs: [] },
   { k: 'STEP 11', t: 'Data review 比較兩個時間點', b: [['b', '按右側「Data review...」，在 Global 拖曳兩條游標：Ref（藍）與 C（白）'], ['y', '上排：Change（C 減 Ref）、Tidal image Ref、Tidal image C'], ['t', '左下表格比較兩點的 TV ROI 1–4、PEEP、VT、PIP'], ['g', '例：PEEP 12 → 16，ROI 4（背側）由 12% 增加到 20%']], cam: [-0.3, 1.52, 0.74], tg: [-0.71, 1.43, -0.01], hot: 'Data review...', hotMsg: '再點一次「Data review...」回到主畫面', mode: 'review', labs: [] },
-  { k: 'STEP 12 · 清潔', t: '使用後清潔綁帶', b: [['g', '測量結束後，取下病人身上的導極綁帶'], ['y', '方法一：用「克菌寧 2% 殺菌液」（含 Chlorhexidine 與 75% 酒精）沾棉棒，擦拭綁帶與導極'], ['b', '方法二：用漂白紙巾擦拭整條綁帶']], cam: [0.78, 1.32, 1.7], tg: [0.7, 1.22, 0.1], mode: 'standby', labs: [] },
+  { k: 'STEP 12 · 清潔', t: '使用後清潔綁帶', b: [['g', '測量結束後，取下病人身上的導極綁帶'], ['y', '方法一：用「克菌寧 2% 殺菌液」（含 Chlorhexidine 與 75% 酒精）沾棉棒，擦拭綁帶與導極'], ['b', '方法二：用漂白紙巾擦拭整條綁帶']], cam: [1.15, 1.4, 1.75], tg: [0.78, 1.12, 0.2], mode: 'standby', labs: [], clean: true },
 ];
 const LABS = {
   mon: () => [worldOf(mon, new THREE.Vector3(0, 0.2, 0)), 'Infinity C500 顯示器（A）', 'y'],
@@ -798,14 +798,14 @@ const labsEl = $('labs');
 function setLabs() { labsEl.innerHTML = STEPS[step].labs.map(k => `<div class="lab" data-k="${k}"></div>`).join(''); }
 function render(keep) {
   const s = STEPS[step];
-  $('card').classList.toggle('compact', !cardOpen); $('card').innerHTML = `<button class="cv" id="cv">${cardOpen ? '收合說明 ▴' : '展開說明 ▾'}</button><div class="kick">${s.k}　·　${step + 1} / ${STEPS.length}</div><h2>${s.t}</h2><ul>${s.b.map(([c, x]) => `<li><i style="background:${D[c]}"></i><span>${x}</span></li>`).join('')}</ul><div class="press" id="hint"></div>${s.toggle ? `<button class="toggle ${low ? 'on' : ''}" id="tg">${low ? '已示範綁帶太低：點此調回正確位置' : '示範：綁帶太低'}</button>` : ''}`;
+  $('card').classList.toggle('compact', !cardOpen); $('card').innerHTML = `<button class="cv" id="cv">${cardOpen ? '收合說明 ▴' : '展開說明 ▾'}</button><div class="kick">STEP ${String(step + 1).padStart(2, "0")}</div><h2>${s.t}</h2><ul>${s.b.map(([c, x]) => `<li><i style="background:${D[c]}"></i><span>${x}</span></li>`).join('')}</ul><div class="press" id="hint"></div>${s.toggle ? `<button class="toggle ${low ? 'on' : ''}" id="tg">${low ? '已示範綁帶太低：點此調回正確位置' : '示範：綁帶太低'}</button>` : ''}`;
   { const h = $('card').querySelector('h2'); h.style.fontSize = ''; let fs = parseFloat(getComputedStyle(h).fontSize); const cw = $('card').clientWidth - parseFloat(getComputedStyle($('card')).paddingLeft) * 2; while (h.scrollWidth > cw && fs > 16) { fs -= 1; h.style.fontSize = fs + 'px'; } if (h.scrollWidth > cw) h.style.whiteSpace = 'normal'; }
   $('dots').innerHTML = STEPS.map((x, i) => `<button class="${i === step ? 'on' : ''}" data-i="${i}" aria-label="第 ${i + 1} 步">${i + 1}</button>`).join('');
   $('prev').disabled = step === 0; $('next').textContent = step === STEPS.length - 1 ? '從頭開始' : '下一步 →';
   { const pr = !!s.pre; if (pr !== prePh) { prePh = pr; torso.children.forEach(c => { if (c !== belt) c.visible = !pr; });
       if (pr) { torso.position.set(0.28, -0.02, 0.5); torso.rotation.set(0.35, -0.6, 0); } else { torso.position.set(0.5, 0, 0.12); torso.rotation.set(0, -0.18, 0); }
       cablePts(); if (cableRef) cableRef.visible = !pr; } }
-  sizeSign.visible = !!s.sign;
+  sizeSign.visible = !!s.sign; cleanProps.visible = !!s.clean;
   { const c = !!s.calib; if (c !== calib) { calib = c; torso.visible = !c; boxR.visible = !c; boxL.visible = !c; cablePts(); } }
   mode = s.mode; if (!keep) { bootState = 0; devState = 0; selfRun = false; roiOpen = false; viewsOpen = false; anaRun = false; } setHint(); if (!s.toggle && low) { low = false; beltTarget = BH; }
   guide.material.opacity = 0; setLabs();
@@ -842,6 +842,25 @@ function press(h) { const now = performance.now(); flash = { h, until: now + 280
   if (h.label === 'Set ROI...') { roiOpen = true; return; } if (h.label === 'ROI✕') { roiOpen = false; return; } if (h.label === 'Layers' || h.label === 'Quadrants') { roiSel = h.label; return; }
   if (!h.to) { const KT = { 'Freeze display': 'Freeze display：凍結畫面方便觀察（本操作不需要）', 'Export screenshot': 'Export screenshot：把目前畫面存成圖檔（本操作不需要）', 'Mark event...': 'Mark event...：在趨勢上標記事件，如調整 PEEP（本操作不需要）', 'Record': 'Record：開始錄製 EIT 資料（本操作不需要）', 'System setup...': 'System setup...：系統設定（本操作不需要）', 'Start/Standby...': 'Start/Standby...：回到 Standby 畫面（本操作不需要）', 'Help...': 'Help...：說明（本操作不需要）', 'Create report': 'Create report：產生分析報告（本操作不需要）' }; if (KT[h.label]) toast = { msg: KT[h.label], until: now + 2400 }; return; }
   if (['main', 'enhance', 'signal', 'analysis', 'diag', 'eeli', 'review'].includes(h.to)) { const c = STEPS.map((s, i) => s.mode === h.to ? i : -1).filter(i => i >= 0), nx = c.find(i => i > step); step = nx !== undefined ? nx : c[0]; render(true); } else mode = h.to; }
+
+// cleaning supplies stand beside the mannequin (last step)
+const cleanProps = new THREE.Group(); cleanProps.position.set(1.0, 0.95, 0.3); scene.add(cleanProps); cleanProps.visible = false;
+{ const M = (c, r = 0.5, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const add = (geo, mat, x, y, z, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = ry; o.rotation.z = rz; o.castShadow = true; cleanProps.add(o); return o; };
+  add(new THREE.BoxGeometry(0.4, 0.02, 0.26), M(0xe9eef1, 0.4), 0, -0.01, 0);
+  add(new THREE.CylinderGeometry(0.014, 0.014, 0.95, 20), metal, 0, -0.495, 0);
+  add(new THREE.CylinderGeometry(0.13, 0.15, 0.025, 36), darkPl, 0, -0.9375, 0);
+  const lab = (w, h, draw, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex(256, Math.round(256 * h / w), draw), roughness: 0.5 })); m.position.set(x, y, z); cleanProps.add(m); return m; };
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.13, 32), M(0xf4f6f7, 0.35), -0.12, 0.065, 0);
+  add(new THREE.CylinderGeometry(0.014, 0.024, 0.02, 24), M(0xf4f6f7, 0.35), -0.12, 0.14, 0);
+  add(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 24), M(0x2b5ca8, 0.4), -0.12, 0.159, 0);
+  lab(0.054, 0.085, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f8f4f'; g.fillRect(0, 0, w, h * 0.22); g.fillRect(0, h * 0.86, w, h * 0.14); g.fillStyle = '#10321f'; g.textAlign = 'center'; g.font = '700 46px sans-serif'; g.fillText('克菌寧', w / 2, h * 0.5); g.font = '700 38px sans-serif'; g.fillText('2%', w / 2, h * 0.7); }, -0.12, 0.062, 0.0305);
+  for (let i = 0; i < 3; i++) { const z = 0.075 + i * 0.012; const st = add(new THREE.CylinderGeometry(0.0022, 0.0022, 0.09, 8), M(0xf0e2c0, 0.8), -0.02, 0.003, z, 0, Math.PI / 2); add(new THREE.SphereGeometry(0.0045, 12, 10), M(0xffffff, 0.95), -0.065, 0.003, z); add(new THREE.SphereGeometry(0.0045, 12, 10), M(0xffffff, 0.95), 0.025, 0.003, z); }
+  add(new THREE.CylinderGeometry(0.05, 0.05, 0.16, 36), M(0xf2f4f5, 0.4), 0.11, 0.08, 0);
+  add(new THREE.CylinderGeometry(0.052, 0.052, 0.025, 36), M(0xd8342c, 0.45), 0.11, 0.1725, 0);
+  const wp = add(new THREE.PlaneGeometry(0.05, 0.05), M(0xffffff, 0.9), 0.11, 0.215, 0); wp.rotation.x = -0.15; wp.material.side = THREE.DoubleSide;
+  lab(0.09, 0.09, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8342c'; g.fillRect(0, 0, w, h * 0.2); g.fillStyle = '#222'; g.textAlign = 'center'; g.font = '700 54px sans-serif'; g.fillText('漂白', w / 2, h * 0.5); g.fillText('紙巾', w / 2, h * 0.76); }, 0.11, 0.075, 0.0505);
+}
 const hw = [pwr, pwr2, knob, knobCap, ykey];
 function pick3(e) { const r = canvas.getBoundingClientRect(); mp.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)); ray.setFromCamera(mp, camera); const i = ray.intersectObjects(hw)[0]; if (!i) return null; return (i.object === pwr || i.object === pwr2) ? 'power' : i.object === ykey ? 'ykey' : 'knob'; }
 function press3(k) { const now = performance.now(); pressUntil = now + 180;
